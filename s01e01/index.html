@@ -1,303 +1,234 @@
-<!doctype html>
-<html lang="ar" dir="rtl">
+<!DOCTYPE html>
+
+<html dir="rtl" lang="ar">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
 <title>تنزيل SQL Server 2022 صح | DBA بالعربي</title>
-<meta name="description" content="الدليل المكتوب لفيديو تنزيل SQL Server 2022 خطوة بخطوة، وين تشتغل وصورة لكل خطوة.">
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<meta content="الدليل المكتوب لفيديو تنزيل SQL Server 2022 خطوة بخطوة، وين تشتغل وصورة لكل خطوة." name="description"/>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet"/>
 <style>
-  :root { --navy: #1F2630; --yellow: #F7CE46; --muted: #5B6573; --line: #E3E6EB; }
+  /* Calm style (owner 2026-11-30: the old guides were too colorful, too detailed, too busy; longer is fine).
+     Two colors (ink + grey), yellow only as the thin line under a part title. No chips inside sentences,
+     no dark boxes, no callout boxes. The why is in the video: one or two short lines per step. */
+  :root { --ink: #1F2630; --grey: #6B7480; --line: #E6E8EC; --code: #F5F6F8; --accent: #F7CE46; }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: Cairo, 'Segoe UI', Tahoma, sans-serif; color: var(--navy); font-size: 18px; line-height: 1.8; background: #ECEEF1; }
-  main { background: #fff; max-width: 860px; margin: 28px auto; padding: 40px 48px 48px; border-radius: 6px; }
-  header img.logo { height: 54px; }
-  h1 { font-size: 34px; line-height: 1.35; margin: 12px 0 6px; font-weight: 800; }
-  .lead { color: var(--muted); margin: 0 0 16px; }
-  .btn { display: inline-block; background: var(--yellow); color: var(--navy); font-weight: 800; text-decoration: none; padding: 6px 18px; border-radius: 6px; margin-left: 6px; }
-  .btn.alt { background: #fff; border: 2px solid var(--navy); padding: 4px 16px; }
-  .part { margin: 48px 0 0; background: var(--navy); color: #fff; border-radius: 8px; padding: 10px 18px; font-size: 20px; font-weight: 800; }
-  .part span { color: var(--yellow); }
+  body { margin: 0; font-family: Cairo, 'Segoe UI', Tahoma, sans-serif; color: var(--ink); font-size: 18px; line-height: 1.9; background: #fff; }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 24px 60px; }
+  header img { height: 44px; }
+  h1 { font-size: 30px; line-height: 1.4; margin: 14px 0 4px; font-weight: 800; }
+  .lead { color: var(--grey); margin: 0 0 6px; }
+  .links a { color: var(--ink); font-weight: 600; margin-left: 20px; }
+  .lab { color: var(--grey); font-size: 16px; margin: 22px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
+  .lab p { margin: 2px 0; }
+  h2 { font-size: 21px; font-weight: 800; margin: 56px 0 0; padding-bottom: 6px; border-bottom: 3px solid var(--accent); display: inline-block; }
   .step { margin: 34px 0 0; }
-  h2 { font-size: 23px; margin: 0 0 6px; display: flex; align-items: center; gap: 12px; font-weight: 800; }
-  h2 .n { background: var(--navy); color: var(--yellow); min-width: 38px; height: 38px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-size: 19px; flex: none; }
-  .where { display: table; background: #FFF3C4; border-right: 4px solid var(--yellow); border-radius: 6px; padding: 3px 12px; font-size: 15.5px; font-weight: 700; margin: 2px 0 8px; }
-  .where::before { content: "📍 وين: "; }
+  h3 { font-size: 20px; font-weight: 800; margin: 0; }
+  h3 .n { color: var(--grey); font-weight: 600; display: inline-block; unicode-bidi: isolate; margin-inline-end: 10px; }
+  .where { color: var(--grey); font-size: 15px; margin: 0 0 6px; }
   .step p { margin: 4px 0 8px; }
-  .path { direction: ltr; unicode-bidi: isolate; font-weight: 700; background: #EEF1F5; border-radius: 4px; padding: 1px 8px; font-size: 16px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-  .where bdi { direction: ltr; unicode-bidi: isolate; }
-  .nw { white-space: nowrap; }
-  code { font-family: 'JetBrains Mono', Consolas, monospace; direction: ltr; unicode-bidi: isolate; background: #FFF3C4; border-radius: 4px; padding: 0 7px; font-size: 15.5px; white-space: nowrap; font-weight: 500; }
-  .cmd { position: relative; margin: 10px 0; }
-  pre { font-family: 'JetBrains Mono', Consolas, monospace; direction: ltr; text-align: left; background: var(--navy); color: #F4F4F4; border-radius: 8px; padding: 14px 76px 14px 16px; font-size: 15.5px; line-height: 1.6; margin: 0; white-space: pre-wrap; word-break: break-word; }
-  .copy { position: absolute; top: 10px; right: 10px; font-family: Cairo, sans-serif; font-size: 14px; font-weight: 800; border: 0; border-radius: 5px; padding: 2px 12px; background: var(--yellow); color: var(--navy); cursor: pointer; }
+  code { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 15px; direction: ltr; unicode-bidi: isolate; }
+  .path { display: block; direction: ltr; text-align: left; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 14.5px; color: var(--grey); margin: 4px 0 8px; }
+  .cmd { position: relative; margin: 8px 0; }
+  pre { font-family: 'JetBrains Mono', Consolas, monospace; direction: ltr; text-align: left; background: var(--code); color: var(--ink);
+        border-radius: 6px; padding: 12px 64px 12px 16px; font-size: 15px; line-height: 1.6; margin: 0; white-space: pre-wrap; word-break: break-word; }
+  .copy { position: absolute; top: 8px; right: 8px; font-family: Cairo, sans-serif; font-size: 13px; border: 1px solid var(--line); border-radius: 4px;
+          padding: 0 10px; background: #fff; color: var(--grey); cursor: pointer; }
+  ul { margin: 4px 0 8px; padding-right: 20px; }
+  li { margin: 3px 0; }
   figure { margin: 12px 0 0; }
-  figure img { display: block; max-width: 100%; border: 1px solid var(--line); border-radius: 8px; }
-  figure.small img { max-width: 520px; }
-  .pair { display: flex; gap: 14px; align-items: flex-start; }
-  .pair figure { flex: 1; min-width: 0; }
-  .ok { background: #EAF7EE; border-radius: 8px; padding: 10px 16px; margin: 36px 0 0; font-weight: 700; }
-  .ok::before { content: "✓ "; color: #1E8E3E; font-weight: 800; }
-  .note { background: #F6F7F9; border-radius: 8px; padding: 12px 18px; margin: 24px 0 0; font-size: 16px; }
-  .note b { display: block; margin-bottom: 2px; }
-  .note ul { margin: 0; padding-right: 22px; }
-  footer { margin-top: 36px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 15px; }
-  a { color: #1A56B0; }
+  figure img { display: block; max-width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+  figure.small img { max-width: 480px; }
+  .quiet { color: var(--grey); }
+  .end { margin: 56px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
+  .end ul { color: var(--ink); }
+  footer { margin-top: 36px; color: var(--grey); font-size: 15px; }
+  a { color: var(--ink); }
   @media (max-width: 700px) {
-    body { font-size: 17px; }
-    main { margin: 0; padding: 22px 16px 36px; border-radius: 0; }
-    h1 { font-size: 27px; }
-    h2 { font-size: 20px; }
-    code { white-space: normal; word-break: break-all; }
-    figure.small img { max-width: 100%; }
-    .pair { flex-direction: column; }
+    body { font-size: 17px; } main { padding: 22px 16px 40px; } h1 { font-size: 25px; } figure.small img { max-width: 100%; }
+    code { overflow-wrap: anywhere; }
   }
-  @page { size: A4; margin: 14mm 0; }
+  @page { size: A4; margin: 16mm 0; }
   @media print {
-    body { background: #fff; font-size: 15px; line-height: 1.7; }
-    main { max-width: none; margin: 0; padding: 0 16mm; }
-    .copy, .btn.alt { display: none; }
-    .part { break-after: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .keep, figure, .pair, .cmd, .ok, .note { break-inside: avoid; }
-    p { orphans: 3; widows: 3; }
-    .part, h2, .where, .step p, .cmd { break-after: avoid; }
-    .step { margin-top: 26px; }
-    .ok { margin-top: 20px; } .note { margin-top: 12px; } footer { display: none; }
-    figure img { max-height: 300px; }
-    .pair figure img { max-height: 230px; }
-    .note { font-size: 13.5px; padding: 8px 14px; } .ok { padding: 6px 14px; }
-    figure.small img { max-width: 380px; }
-    .path { font-size: 14px; }
+    main { max-width: none; padding: 0 18mm; } body { font-size: 15px; line-height: 1.8; }
+    pre { font-size: 13px; padding: 10px 14px; } .copy, .links, footer { display: none; }
+    figure img { max-height: 240px; } figure.small img { max-width: 360px; }
+    h2, h3, .where { break-after: avoid; } figure, .cmd, li { break-inside: avoid; }
+    p:has(+ .cmd) { break-after: avoid; } h2 { margin-top: 36px; }
+    .step { break-inside: avoid; } h2 + .step { break-before: avoid; }
+    .end { break-inside: avoid; }   /* the production notes stay together */   /* a step stays on one page with its picture (owner: longer is fine) */
   }
+
+  /* added for the other guides: pictures side by side, inline paths, a done line */
+  .pair { display: flex; gap: 12px; align-items: flex-start; } .pair figure { flex: 1; min-width: 0; }
+  .ipath { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 15px; direction: ltr; unicode-bidi: isolate; color: var(--grey); }
+  .done { margin: 30px 0 0; }
+  @media (max-width: 700px) { .pair { flex-direction: column; } }
+  @media print { .pair figure img { max-height: 240px; } }
 </style>
 </head>
 <body>
 <main>
-
 <header>
-  <img class="logo" src="logo.png" alt="DBA بالعربي">
-  <h1>تنزيل SQL Server 2022 صح من أول مرة</h1>
-  <p class="lead">18 خطوة. كل خطوة فيها وين تشتغل وشو تكبس بالترتيب، ومعها صور من الفيديو. الأسماء هون أسماء lab، حط أسماءك مكانها.</p>
-  <a class="btn" href="https://youtu.be/5x5WqcPqp20">▶ شوف الفيديو</a><a class="btn alt" href="S01E01_guide.pdf" download>⬇ PDF</a>
-</header>
-
-<div class="part">الجزء 1: على الـ domain controller <span>DCPRD01</span></div>
-
+<img alt="DBA بالعربي" class="logo" src="logo.png"/>
+<h1>تنزيل SQL Server 2022 صح من أول مرة</h1>
+<p class="lead">SQL Server 2022 على SQLPRD01 بالـ gMSA، من الـ domain controller لحد أول اتصال.</p>
+<p class="links"><a href="https://youtu.be/5x5WqcPqp20">▶ الفيديو</a><a download="" href="S01E01_guide.pdf">⬇ PDF</a></p></header>
+<h2>1. على الـ domain controller DCPRD01</h2>
 <div class="step">
-<div class="keep">
-  <h2><span class="n">1</span>اعمل الـ KDS root key</h2>
-  <div class="where"><bdi>DCPRD01 &gt; PowerShell (Run as administrator)</bdi></div>
-  <p>افتح PowerShell كـ admin:</p>
-  <p><span class="path">Start &gt; PowerShell &gt; right-click &gt; Run as administrator</span></p>
-  <p>وبعدين:</p>
-  <div class="cmd"><pre>Get-KdsRootKey
+<h3><span class="n">1</span>اعمل الـ KDS root key</h3>
+<p class="where">DCPRD01 · PowerShell (Run as administrator)</p>
+<p>افتح PowerShell كـ admin:</p>
+<span class="path">Start &gt; PowerShell &gt; right-click &gt; Run as administrator</span>
+<p>وبعدين:</p>
+<div class="cmd"><pre>Get-KdsRootKey
 <span class="nw">Add-KdsRootKey</span> <span class="nw">-EffectiveTime ((Get-Date).AddHours(-10))</span>
 Get-KdsRootKey</pre></div>
-  <p>آخر command لازم يرجع الـ key.</p>
-  <figure><img src="img/kds.png" alt="KDS root key created"></figure>
+<p>آخر command لازم يرجع الـ key.</p>
+<figure><img alt="KDS root key created" src="img/kds.png"/></figure>
 </div>
-</div>
-
 <div class="step">
-<div class="keep">
-  <h2><span class="n">2</span>اعمل group للسيرفرات</h2>
-  <div class="where"><bdi>DCPRD01 &gt; Active Directory Users and Computers</bdi></div>
-  <p><span class="path">Server Manager &gt; Tools &gt; Active Directory Users and Computers</span></p>
-  <p><span class="path">Users &gt; right-click &gt; New &gt; Group</span></p>
-  <p>الاسم <code>SQL_Servers</code>، خلي Global و Security زي ما هم، و OK.</p>
-  <figure class="small"><img src="img/newgroup.png" alt="New Object - Group"></figure>
+<h3><span class="n">2</span>اعمل group للسيرفرات</h3>
+<p class="where">DCPRD01 · Active Directory Users and Computers</p>
+<span class="path">Server Manager &gt; Tools &gt; Active Directory Users and Computers</span>
+<span class="path">Users &gt; right-click &gt; New &gt; Group</span>
+<p>الاسم <code>SQL_Servers</code>، خلي Global و Security زي ما هم، و OK.</p>
+<figure class="small"><img alt="New Object - Group" src="img/newgroup.png"/></figure>
 </div>
-</div>
-
 <div class="step">
-<div class="keep">
-  <h2><span class="n">3</span>حط SQLPRD01 بالـ group</h2>
-  <div class="where"><bdi>DCPRD01 &gt; Active Directory Users and Computers</bdi></div>
-  <p><span class="path">SQL_Servers &gt; Members &gt; Add &gt; Object Types &gt; Computers</span></p>
-  <p>اكتب <code>SQLPRD01</code>، اضغط Check Names، و OK.</p>
-  <div class="pair">
-    <figure><img src="img/addmember.png" alt="Add SQLPRD01"></figure>
-    <figure><img src="img/group.png" alt="SQL_Servers members"></figure>
-  </div>
+<h3><span class="n">3</span>حط SQLPRD01 بالـ group</h3>
+<p class="where">DCPRD01 · Active Directory Users and Computers</p>
+<span class="path">SQL_Servers &gt; Members &gt; Add &gt; Object Types &gt; Computers</span>
+<p>اكتب <code>SQLPRD01</code>، اضغط Check Names، و OK.</p>
+<div class="pair">
+<figure><img alt="Add SQLPRD01" src="img/addmember.png"/></figure>
+<figure><img alt="SQL_Servers members" src="img/group.png"/></figure>
 </div>
 </div>
-
 <div class="step">
-<div class="keep">
-  <h2><span class="n">4</span>اعمل الـ gMSA</h2>
-  <div class="where"><bdi>DCPRD01 &gt; PowerShell (Run as administrator)</bdi></div>
-  <div class="cmd"><pre><span class="nw">New-ADServiceAccount</span> <span class="nw">-Name gmsa_sql</span> <span class="nw">-DNSHostName gmsa_sql.corp.local</span> <span class="nw">-PrincipalsAllowedToRetrieveManagedPassword SQL_Servers</span></pre></div>
-  <p>ما رجع إشي؟ يعني نجح.</p>
+<h3><span class="n">4</span>اعمل الـ gMSA</h3>
+<p class="where">DCPRD01 · PowerShell (Run as administrator)</p>
+<div class="cmd"><pre><span class="nw">New-ADServiceAccount</span> <span class="nw">-Name gmsa_sql</span> <span class="nw">-DNSHostName gmsa_sql.corp.local</span> <span class="nw">-PrincipalsAllowedToRetrieveManagedPassword SQL_Servers</span></pre></div>
+<p>ما رجع إشي؟ يعني نجح.</p>
 </div>
-</div>
-
-<div class="part">الجزء 2: على سيرفر الـ SQL <span>SQLPRD01</span></div>
-
+<h2>2. على سيرفر الـ SQL SQLPRD01</h2>
 <div class="step">
-<div class="keep">
-  <h2><span class="n">5</span>جرّب الـ gMSA</h2>
-  <div class="where"><bdi>SQLPRD01 &gt; PowerShell (Run as administrator)</bdi></div>
-  <div class="cmd"><pre>klist -li 0x3e7 purge
+<h3><span class="n">5</span>جرّب الـ gMSA</h3>
+<p class="where">SQLPRD01 · PowerShell (Run as administrator)</p>
+<div class="cmd"><pre>klist -li 0x3e7 purge
 Test-ADServiceAccount -Identity gmsa_sql</pre></div>
-  <p>لازم يرجع <code>True</code>.</p>
-  <figure><img src="img/test.png" alt="Test-ADServiceAccount returns True"></figure>
+<p>لازم يرجع <code>True</code>.</p>
+<figure><img alt="Test-ADServiceAccount returns True" src="img/test.png"/></figure>
 </div>
-</div>
-
 <div class="step">
-<div class="keep">
-  <h2><span class="n">6</span>اعمل الـ folders واعطي الـ gMSA صلاحية</h2>
-  <div class="where"><bdi>SQLPRD01 &gt; File Explorer</bdi></div>
-  <p>اعمل <code>D:\DATA</code> و <code>L:\LOGS</code>. على كل واحد:</p>
-  <p><span class="path">right-click &gt; Properties &gt; Security &gt; Edit &gt; Add &gt; Object Types &gt; Service Accounts</span></p>
-  <p>اكتب <code>gmsa_sql</code>، Check Names، OK. بعدين علّم <b>Full control</b>، Apply، OK.</p>
-  <div class="pair">
-    <figure><img src="img/selectsa.png" alt="Add gmsa_sql"></figure>
-    <figure><img src="img/security.png" alt="gmsa_sql Full control"></figure>
-  </div>
+<h3><span class="n">6</span>اعمل الـ folders واعطي الـ gMSA صلاحية</h3>
+<p class="where">SQLPRD01 · File Explorer</p>
+<p>اعمل <code>D:\DATA</code> و <code>L:\LOGS</code>. على كل واحد:</p>
+<span class="path">right-click &gt; Properties &gt; Security &gt; Edit &gt; Add &gt; Object Types &gt; Service Accounts</span>
+<p>اكتب <code>gmsa_sql</code>، Check Names، OK. بعدين علّم Full control، Apply، OK.</p>
+<div class="pair">
+<figure><img alt="Add gmsa_sql" src="img/selectsa.png"/></figure>
+<figure><img alt="gmsa_sql Full control" src="img/security.png"/></figure>
 </div>
 </div>
-
 <div class="step">
-<div class="keep">
-  <h2><span class="n">7</span>نزّل SQL Server 2022</h2>
-  <div class="where"><bdi>SQLPRD01 &gt; Browser (Edge)</bdi></div>
-  <p>ابحث عن <b>SQL Server 2022 Evaluation Center</b>، نزّل الملف وشغّله، واختار <b>Download Media</b>.</p>
-  <p>لو طلب منك تنزّله من مكان ثاني، عادي، اضغط كمان مرة.</p>
-  <figure class="small"><img src="img/download.png" alt="Download Media"></figure>
+<h3><span class="n">7</span>نزّل SQL Server 2022</h3>
+<p class="where">SQLPRD01 · Browser (Edge)</p>
+<p>ابحث عن SQL Server 2022 Evaluation Center، نزّل الملف وشغّله، واختار Download Media.</p>
+<p>لو طلب تنزيله من مكان تاني، اضغط كمان مرة.</p>
+<figure class="small"><img alt="Download Media" src="img/download.png"/></figure>
 </div>
-</div>
-
 <div class="step">
-<div class="keep">
-  <h2><span class="n">8</span>شغّل الـ setup</h2>
-  <div class="where"><bdi>SQLPRD01 &gt; File Explorer</bdi></div>
-  <p>double-click على الـ ISO عشان يعمل Mount، بعدين:</p>
-  <p><span class="path">setup &gt; right-click &gt; Run as administrator</span></p>
-  <figure><img src="img/setupexe.png" alt="setup.exe"></figure>
+<h3><span class="n">8</span>شغّل الـ setup</h3>
+<p class="where">SQLPRD01 · File Explorer</p>
+<p>double-click على الـ ISO عشان يعمل Mount، بعدين:</p>
+<span class="path">setup &gt; right-click &gt; Run as administrator</span>
+<figure><img alt="setup.exe" src="img/setupexe.png"/></figure>
+<span class="path">Installation &gt; New SQL Server standalone installation</span>
+<figure><img alt="SQL Server Installation Center" src="img/center.png"/></figure>
 </div>
-  <p><span class="path">Installation &gt; New SQL Server standalone installation</span></p>
-  <figure><img src="img/center.png" alt="SQL Server Installation Center"></figure>
-</div>
-
 <div class="step">
-<div class="keep">
-  <h2><span class="n">9</span>الـ Edition</h2>
-  <div class="where"><bdi>SQLPRD01 &gt; SQL Server 2022 Setup</bdi></div>
-  <p>اختار <b>Evaluation</b> و Next. الصفحات اللي بعدها (License Terms، Rules، Microsoft Update): Accept و Next.</p>
-  <figure><img src="img/edition.png" alt="Edition Evaluation"></figure>
+<h3><span class="n">9</span>الـ Edition</h3>
+<p class="where">SQLPRD01 · SQL Server 2022 Setup</p>
+<p>اختار Evaluation و Next. الصفحات اللي بعدها (License Terms، Rules، Microsoft Update): Accept و Next.</p>
+<figure><img alt="Edition Evaluation" src="img/edition.png"/></figure>
 </div>
-</div>
-
 <div class="step">
-<div class="keep">
-  <h2><span class="n">10</span>الـ Features</h2>
-  <div class="where"><bdi>SQLPRD01 &gt; SQL Server 2022 Setup</bdi></div>
-  <p>علّم بس <b>Database Engine Services</b>.</p>
-  <figure><img src="img/features.png" alt="Database Engine Services"></figure>
+<h3><span class="n">10</span>الـ Features</h3>
+<p class="where">SQLPRD01 · SQL Server 2022 Setup</p>
+<p>علّم بس Database Engine Services.</p>
+<figure><img alt="Database Engine Services" src="img/features.png"/></figure>
 </div>
-</div>
-
 <div class="step">
-<div class="keep">
-  <h2><span class="n">11</span>Named instance</h2>
-  <div class="where"><bdi>SQLPRD01 &gt; SQL Server 2022 Setup</bdi></div>
-  <p>اختار <b>Named instance</b> واكتب <code>BUSINESS</code>.</p>
-  <figure><img src="img/instance.png" alt="Named instance BUSINESS"></figure>
+<h3><span class="n">11</span>Named instance</h3>
+<p class="where">SQLPRD01 · SQL Server 2022 Setup</p>
+<p>اختار Named instance واكتب <code>BUSINESS</code>.</p>
+<figure><img alt="Named instance BUSINESS" src="img/instance.png"/></figure>
 </div>
-</div>
-
 <div class="step">
-<div class="keep">
-  <h2><span class="n">12</span>الـ Service accounts</h2>
-  <div class="where"><bdi>SQLPRD01 &gt; SQL Server 2022 Setup</bdi></div>
-  <p>الـ Agent والـ Engine: <code>CORP\gmsa_sql$</code> والـ password <b>فاضي</b> (الـ gMSA ما إله password تكتبه). علّم <b>Grant Perform Volume Maintenance Tasks</b>. الـ Collation خليه زي ما هو.</p>
-  <figure><img src="img/accounts.png" alt="CORP\gmsa_sql$ with empty password"></figure>
+<h3><span class="n">12</span>الـ Service accounts</h3>
+<p class="where">SQLPRD01 · SQL Server 2022 Setup</p>
+<p>الـ Agent والـ Engine على <code>CORP\gmsa_sql$</code> بدون password، وعلّم Grant Perform Volume Maintenance Tasks. الـ Collation زي ما هو.</p>
+<figure><img alt="CORP\gmsa_sql$ with empty password" src="img/accounts.png"/></figure>
 </div>
-</div>
-
 <div class="step">
-<div class="keep">
-  <h2><span class="n">13</span>Mixed Mode والـ admins</h2>
-  <div class="where"><bdi>SQLPRD01 &gt; SQL Server 2022 Setup</bdi></div>
-  <p>اختار <b>Mixed Mode</b>، حط password للـ <code>sa</code>، واضغط <b>Add Current User</b>. لازم يطلع اسمك بالقائمة.</p>
-  <figure><img src="img/engine.png" alt="Mixed Mode and admin"></figure>
+<h3><span class="n">13</span>Mixed Mode والـ admins</h3>
+<p class="where">SQLPRD01 · SQL Server 2022 Setup</p>
+<p>Mixed Mode، password للـ <code>sa</code>، و Add Current User.</p>
+<figure><img alt="Mixed Mode and admin" src="img/engine.png"/></figure>
 </div>
-</div>
-
 <div class="step">
-<div class="keep">
-  <h2><span class="n">14</span>الـ Data و Log folders</h2>
-  <div class="where"><bdi>SQLPRD01 &gt; SQL Server 2022 Setup</bdi></div>
-  <p>بتبويب <b>Data Directories</b>: الـ Data <code>D:\DATA</code> والـ Log <code>L:\LOGS</code>. الـ TempDB والـ MaxDOP خليهم زي ما هم. الـ Memory: اختار <b>Recommended</b> وعلّم Accept.</p>
-  <figure><img src="img/dirs.png" alt="D:\DATA and L:\LOGS"></figure>
+<h3><span class="n">14</span>الـ Data و Log folders</h3>
+<p class="where">SQLPRD01 · SQL Server 2022 Setup</p>
+<p>الـ Data <code>D:\DATA</code> والـ Log <code>L:\LOGS</code>. الـ TempDB والـ MaxDOP زي ما هم، والـ Memory Recommended مع Accept.</p>
+<figure><img alt="D:\DATA and L:\LOGS" src="img/dirs.png"/></figure>
 </div>
-</div>
-
 <div class="step">
-<div class="keep">
-  <h2><span class="n">15</span>Install</h2>
-  <div class="where"><bdi>SQLPRD01 &gt; SQL Server 2022 Setup</bdi></div>
-  <p>بصفحة <b>Ready to Install</b> راجع الـ accounts والـ folders، بعدين <b>Install</b>.</p>
-  <figure><img src="img/ready.png" alt="Ready to Install"></figure>
+<h3><span class="n">15</span>Install</h3>
+<p class="where">SQLPRD01 · SQL Server 2022 Setup</p>
+<p>راجع الـ accounts والـ folders، بعدين Install.</p>
+<figure><img alt="Ready to Install" src="img/ready.png"/></figure>
+<p>بالآخر كل إشي لازم يكون Succeeded.</p>
+<figure><img alt="Install succeeded" src="img/complete.png"/></figure>
 </div>
-  <p>بالآخر كل إشي لازم يكون <b>Succeeded</b>.</p>
-  <figure><img src="img/complete.png" alt="Install succeeded"></figure>
-</div>
-
 <div class="step">
-<div class="keep">
-  <h2><span class="n">16</span>ثبّت الـ port على 1433</h2>
-  <div class="where"><bdi>SQLPRD01 &gt; SQL Server 2022 Configuration Manager</bdi></div>
-  <p>افتحه من Start. أول إشي تأكد إن الـ services شغالة بالـ gMSA:</p>
-  <figure><img src="img/services.png" alt="Services running as CORP\gmsa_sql$"></figure>
+<h3><span class="n">16</span>ثبّت الـ port على 1433</h3>
+<p class="where">SQLPRD01 · SQL Server 2022 Configuration Manager</p>
+<p>افتحه من Start. أول إشي تأكد إن الـ services شغالة بالـ gMSA:</p>
+<figure><img alt="Services running as CORP\gmsa_sql$" src="img/services.png"/></figure>
+<span class="path">SQL Server Network Configuration &gt; Protocols for BUSINESS &gt; TCP/IP &gt; IP Addresses</span>
+<p>انزل لآخر قسم IPAll: امسح TCP Dynamic Ports، وحط TCP Port <code>1433</code>، و OK.</p>
+<figure class="small"><img alt="IPAll TCP Port 1433" src="img/ipall.png"/></figure>
+<p>بعدين اعمل Restart:</p>
+<span class="path">SQL Server Services &gt; SQL Server (BUSINESS) &gt; right-click &gt; Restart</span>
 </div>
-  <p><span class="path">SQL Server Network Configuration &gt; Protocols for BUSINESS &gt; TCP/IP &gt; IP Addresses</span></p>
-  <p>انزل لآخر قسم <b>IPAll</b>: امسح TCP Dynamic Ports، وحط TCP Port <code>1433</code>، و OK.</p>
-  <figure class="small"><img src="img/ipall.png" alt="IPAll TCP Port 1433"></figure>
-  <p>بعدين اعمل Restart:</p>
-  <p><span class="path">SQL Server Services &gt; SQL Server (BUSINESS) &gt; right-click &gt; Restart</span></p>
-</div>
-
 <div class="step">
-<div class="keep">
-  <h2><span class="n">17</span>نزّل SSMS</h2>
-  <div class="where"><bdi>SQLPRD01 &gt; Browser (Edge)</bdi></div>
-  <p>ابحث عن <b>SSMS</b>، وبصفحة Microsoft اضغط <b>Download SQL Server Management Studio 22 installer</b>.</p>
-  <figure><img src="img/ssmsdl.png" alt="Download SSMS"></figure>
+<h3><span class="n">17</span>نزّل SSMS</h3>
+<p class="where">SQLPRD01 · Browser (Edge)</p>
+<p>ابحث عن SSMS، ونزّل الـ installer من صفحة Microsoft.</p>
+<figure><img alt="Download SSMS" src="img/ssmsdl.png"/></figure>
+<p>بالـ installer:</p>
+<span class="path">Individual components &gt; Business Intelligence</span>
+<p>علّم التلاتة (فيهم Integration Services للـ maintenance plans)، و Install.</p>
+<figure><img alt="SSMS components" src="img/ssmsparts.png"/></figure>
 </div>
-  <p>بالـ installer:</p>
-  <p><span class="path">Individual components &gt; Business Intelligence</span></p>
-  <p>علّم الثلاثة (فيهم Integration Services، بتحتاجه للـ maintenance plans)، و Install.</p>
-  <figure><img src="img/ssmsparts.png" alt="SSMS components"></figure>
-</div>
-
 <div class="step">
-<div class="keep">
-  <h2><span class="n">18</span>اتصل</h2>
-  <div class="where"><bdi>SQLPRD01 &gt; SSMS</bdi></div>
-  <p>Server name <code>SQLPRD01\BUSINESS</code>، Authentication <b>SQL Server Authentication</b>، user <code>sa</code> والـ password، علّم <b>Trust Server Certificate</b>، و Connect. لازم تشوف السيرفر بالـ Object Explorer.</p>
-  <div class="pair">
-    <figure><img src="img/ssms.png" alt="SSMS connect"></figure>
-    <figure><img src="img/oe.png" alt="Object Explorer"></figure>
-  </div>
+<h3><span class="n">18</span>اتصل</h3>
+<p class="where">SQLPRD01 · SSMS</p>
+<p>Server name <code>SQLPRD01\BUSINESS</code>، SQL Server Authentication بالـ <code>sa</code>، علّم Trust Server Certificate، و Connect.</p>
+<div class="pair">
+<figure><img alt="SSMS connect" src="img/ssms.png"/></figure>
+<figure><img alt="Object Explorer" src="img/oe.png"/></figure>
 </div>
 </div>
-
-<div class="ok">خلصنا. من جهاز ثاني اتصل هيك، بفاصلة: <code>SQLPRD01\BUSINESS,1433</code></div>
-
-<div class="note">
-  <b>بالـ production، غيّر هدول:</b>
-  <ul>
-    <li>الـ KDS key: استعمل <code>-EffectiveImmediately</code> واستنى 10 ساعات بدل <code>AddHours(-10)</code>.</li>
-    <li>الـ firewall شغال، وافتح TCP 1433.</li>
-    <li>Edition بـ key (Standard أو Enterprise)، و certificate حقيقي.</li>
-  </ul>
-</div>
-
+<p class="done">خلصنا. من جهاز تاني: <code>SQLPRD01\BUSINESS,1433</code></p>
+<div class="end"><p><b>بالـ production، غيّر هدول</b></p><ul>
+<li>الـ KDS key: استعمل <code>-EffectiveImmediately</code> واستنى 10 ساعات بدل <code>AddHours(-10)</code>.</li>
+<li>الـ firewall شغال، وافتح TCP 1433.</li>
+<li>Edition بـ key (Standard أو Enterprise)، و certificate حقيقي.</li>
+</ul></div>
 <footer>عندك سؤال؟ اكتبه بالتعليقات تحت <a href="https://youtu.be/5x5WqcPqp20">الفيديو</a>. <b>DBA بالعربي</b> | @DBAbilArabi</footer>
 </main>
-
 <script>
   document.querySelectorAll('.cmd').forEach(function (box) {
     var b = document.createElement('button'); b.className = 'copy'; b.textContent = 'نسخ';
