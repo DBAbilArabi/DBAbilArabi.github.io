@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>SQL Server Always On DR، الـ Setup والـ DR Drill خطوة بخطوة | DBA بالعربي</title>
+<meta content="الدليل المكتوب لفيديو SQL Server Always On DR: نضيف DR replica على subnet تانية ونعمل DR drill، خطوة بخطوة مع صورة لكل خطوة." name="description"/>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet"/>
+<style>
+  /* Calm style (owner 2026-11-30: the old guides were too colorful, too detailed, too busy; longer is fine).
+     Two colors (ink + grey), yellow only as the thin line under a part title. No chips inside sentences,
+     no dark boxes, no callout boxes. The why is in the video: one or two short lines per step. */
+  :root { --ink: #1F2630; --grey: #6B7480; --line: #E6E8EC; --code: #F5F6F8; --accent: #F7CE46; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Cairo, 'Segoe UI', Tahoma, sans-serif; color: var(--ink); font-size: 18px; line-height: 1.9; background: #fff; }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 24px 60px; }
+  header img { height: 44px; }
+  h1 { font-size: 30px; line-height: 1.4; margin: 14px 0 4px; font-weight: 800; }
+  .lead { color: var(--grey); margin: 0 0 6px; }
+  .links a { color: var(--ink); font-weight: 600; margin-left: 20px; }
+  .lab { color: var(--grey); font-size: 16px; margin: 22px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
+  .lab p { margin: 2px 0; }
+  h2 { font-size: 21px; font-weight: 800; margin: 56px 0 0; padding-bottom: 6px; border-bottom: 3px solid var(--accent); display: inline-block; }
+  .step { margin: 34px 0 0; }
+  h3 { font-size: 20px; font-weight: 800; margin: 0; }
+  h3 .n { color: var(--grey); font-weight: 600; display: inline-block; unicode-bidi: isolate; margin-inline-end: 10px; }
+  .where { color: var(--grey); font-size: 15px; margin: 0 0 6px; }
+  .step p { margin: 4px 0 8px; }
+  code { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 15px; direction: ltr; unicode-bidi: isolate; }
+  .path { display: block; direction: ltr; text-align: left; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 14.5px; color: var(--grey); margin: 4px 0 8px; }
+  .cmd { position: relative; margin: 8px 0; }
+  pre { font-family: 'JetBrains Mono', Consolas, monospace; direction: ltr; text-align: left; background: var(--code); color: var(--ink);
+        border-radius: 6px; padding: 12px 64px 12px 16px; font-size: 15px; line-height: 1.6; margin: 0; white-space: pre-wrap; word-break: break-word; }
+  .copy { position: absolute; top: 8px; right: 8px; font-family: Cairo, sans-serif; font-size: 13px; border: 1px solid var(--line); border-radius: 4px;
+          padding: 0 10px; background: #fff; color: var(--grey); cursor: pointer; }
+  ul { margin: 4px 0 8px; padding-right: 20px; }
+  li { margin: 3px 0; }
+  figure { margin: 12px 0 0; }
+  figure img { display: block; max-width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+  figure.small img { max-width: 480px; }
+  .quiet { color: var(--grey); }
+  .end { margin: 56px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
+  .end ul { color: var(--ink); }
+  footer { margin-top: 36px; color: var(--grey); font-size: 15px; }
+  a { color: var(--ink); }
+  @media (max-width: 700px) {
+    body { font-size: 17px; } main { padding: 22px 16px 40px; } h1 { font-size: 25px; } figure.small img { max-width: 100%; }
+    code { overflow-wrap: anywhere; }
+  }
+  @page { size: A4; margin: 16mm 0; }
+  @media print {
+    main { max-width: none; padding: 0 18mm; } body { font-size: 15px; line-height: 1.8; }
+    pre { font-size: 13px; padding: 10px 14px; } .copy, .links, footer { display: none; }
+    figure img { max-height: 240px; } figure.small img { max-width: 360px; }
+    h2, h3, .where { break-after: avoid; } figure, .cmd, li { break-inside: avoid; }
+    p:has(+ .cmd) { break-after: avoid; } h2 { margin-top: 36px; }
+    .step { break-inside: avoid; } h2 + .step { break-before: avoid; }
+    .end { break-inside: avoid; }   /* the production notes stay together */   /* a step stays on one page with its picture (owner: longer is fine) */
+  }
+
+  /* added for the other guides: pictures side by side, inline paths, a done line */
+  .pair { display: flex; gap: 12px; align-items: flex-start; } .pair figure { flex: 1; min-width: 0; }
+  .ipath { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 15px; direction: ltr; unicode-bidi: isolate; color: var(--grey); }
+  .done { margin: 30px 0 0; }
+  @media (max-width: 700px) { .pair { flex-direction: column; } }
+  @media print { .pair figure img { max-height: 240px; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+<img alt="DBA بالعربي" class="logo" src="logo.png"/>
+<h1>SQL Server Always On DR، الـ Setup والـ <span class="nw">DR Drill</span> خطوة بخطوة</h1>
+<p class="lead">من سيرفر DR فاضي لـ replica شغالة على subnet تانية، وبالآخر DR drill: failover على الـ DR ورجعة.</p>
+<p class="links"><a href="https://youtu.be/FhS_WtlmJNA">▶ الفيديو</a><a download="" href="S01E03_guide.pdf">⬇ PDF</a></p></header>
+<div class="lab"><p>الـ lab: الـ production subnet 10.112.1.0/24 فيها SQLPRD01 و SQLPRD02، والـ DR subnet 10.112.2.0/24 فيها SQLDR01.</p><p>الـ cluster PRDCL01، الـ AG PRDAG، الـ listener PRDLSN01، الـ database CoreDB، والـ witness \\FSPRD01\witness.</p></div>
+<div class="end"><p><b>قبل ما تبدأ، على SQLDR01</b></p><ul>
+<li>Windows Server بالـ domain <code>corp.local</code>، والـ subnetين بيشوفوا بعض.</li>
+<li>SQLDR01 عضو بالـ group <code>SQL_Servers</code>، عشان يقدر يستخدم الـ gMSA.</li>
+<li>الـ folders <code>D:\Data</code> و <code>L:\LOGs</code> موجودة، والـ gMSA إلها Full control.</li>
+<li>نفس الـ ISO تبع SQL Server اللي نزّلت فيه الـ production.</li>
+</ul></div>
+<h2>1. SQL Server على SQLDR01، بنفس إعدادات الـ production</h2>
+<div class="step">
+<h3><span class="n">1</span>شغّل الـ setup</h3>
+<p class="where">SQLDR01 · File Explorer</p>
+<p>double-click على الـ ISO، بعدين <span class="ipath">setup &gt; right-click &gt; Run as administrator</span></p>
+<span class="path">Installation &gt; New SQL Server standalone installation</span>
+<p>نفس الـ ISO تبع الـ production، عشان نفس الـ patch.</p>
+<figure class="small"><img alt="SQL Server Installation Center" src="img/center.png"/></figure>
+</div>
+<div class="step">
+<h3><span class="n">2</span>الـ Edition والـ Features</h3>
+<p class="where">SQLDR01 · SQL Server 2022 Setup</p>
+<p>نفس الـ edition تبع الـ production، Accept، و Microsoft Update بدون tick. بالـ Features بس Database Engine Services.</p>
+<figure class="small"><img alt="Database Engine Services" src="img/features.png"/></figure>
+</div>
+<div class="step">
+<h3><span class="n">3</span>Default instance</h3>
+<p class="where">SQLDR01 · SQL Server 2022 Setup · Instance Configuration</p>
+<p>Default instance، لأنه في instance وحدة على السيرفر.</p>
+<figure><img alt="Default instance" src="img/instance.png"/></figure>
+</div>
+<div class="step">
+<h3><span class="n">4</span>الـ Service Accounts</h3>
+<p class="where">SQLDR01 · SQL Server 2022 Setup · Server Configuration</p>
+<p>نفس الـ production: الـ Agent والـ Database Engine على <code>CORP\gmsa_sql$</code> بدون password، Startup Automatic، والـ Browser Disabled. وعلّم Grant Perform Volume Maintenance Tasks.</p>
+<figure><img alt="Service accounts" src="img/accounts.png"/></figure>
+</div>
+<div class="step">
+<h3><span class="n">5</span>الـ Collation نفس الـ production</h3>
+<p class="where">SQLPRD01 · SSMS</p>
+<span class="path">SQLPRD01 &gt; right-click &gt; Properties &gt; General &gt; Server Collation</span>
+<p>نفس الـ collation تبع الـ production، عندنا <code>SQL_Latin1_General_CP1_CI_AS</code> (الـ default).</p>
+<figure class="small"><img alt="Server Collation" src="img/collation.png"/></figure>
+</div>
+<div class="step">
+<h3><span class="n">6</span>Mixed Mode والـ admins</h3>
+<p class="where">SQLDR01 · SQL Server 2022 Setup · Database Engine Configuration</p>
+<p>Mixed Mode وحط password للـ sa. بعدين Add وضيف <code>CORP\dbadmin</code>، Check Names، و OK.</p>
+<figure><img alt="Mixed Mode and CORP\dbadmin" src="img/auth.png"/></figure>
+</div>
+<div class="step">
+<h3><span class="n">7</span>الـ Data Directories</h3>
+<p class="where">SQLDR01 · SQL Server 2022 Setup · Data Directories</p>
+<p>الـ data <code>D:\Data</code> والـ log <code>L:\LOGs</code>، نفس paths الـ production عشان الـ automatic seeding.</p>
+<figure><img alt="Data directories" src="img/dirs.png"/></figure>
+</div>
+<div class="step">
+<h3><span class="n">8</span>الـ Memory، وبعدين Install</h3>
+<p class="where">SQLDR01 · SQL Server 2022 Setup</p>
+<p>TempDB و MaxDOP زي ما هم. الـ Memory: Recommended وعلّم الـ accept. بعدين Next و Install.</p>
+<figure><img alt="Memory recommended" src="img/memory.png"/></figure>
+</div>
+<h2>2. ضيف SQLDR01 للـ Windows cluster</h2>
+<div class="step">
+<h3><span class="n">9</span>Failover Clustering على SQLDR01</h3>
+<p class="where">SQLDR01 · Server Manager</p>
+<span class="path">Manage &gt; Add Roles and Features &gt; Next &gt; Features &gt; Failover Clustering &gt; Add Features &gt; Install</span>
+<figure class="small"><img alt="Failover Clustering" src="img/fcfeature.png"/></figure>
+</div>
+<div class="step">
+<h3><span class="n">10</span>Add Node</h3>
+<p class="where">SQLPRD01 · Failover Cluster Manager</p>
+<span class="path">PRDCL01 &gt; Nodes &gt; Add Node</span>
+<p>اكتب <code>SQLDR01</code>، Add، Next، و Yes للـ validation. الـ error تبع Switch Enabled Teaming عادي على الـ VMs. شيل الـ tick عن Add all eligible storage، و Finish.</p>
+<figure><img alt="SQLDR01 added to the nodes" src="img/nodes.png"/></figure>
+</div>
+<div class="step">
+<h3><span class="n">11</span>IP للـ cluster من الـ DR subnet</h3>
+<p class="where">SQLPRD01 · Failover Cluster Manager</p>
+<span class="path">PRDCL01 &gt; Cluster Core Resources &gt; Name: PRDCL01 &gt; double-click &gt; General &gt; Add</span>
+<p>الـ Network <code>10.112.2.0/24</code>، الـ Address <code>10.112.2.20</code>، OK، Apply، و OK. بالـ Dependencies tab بتلاقي الـ IPين بينهم OR.</p>
+<div class="pair">
+<figure><img alt="Cluster IP 10.112.2.20" src="img/clusterip.png"/></figure>
+<figure><img alt="Dependencies OR" src="img/deps.png"/></figure>
+</div>
+<p>الـ IP الجديد Offline؟ عادي، بيصير Online بس لما الـ cluster ينتقل للـ DR.</p>
+<figure class="small"><img alt="10.112.2.20 offline" src="img/offline.png"/></figure>
+</div>
+<div class="step">
+<h3><span class="n">12</span>Vote 0 للـ DR</h3>
+<p class="where">SQLPRD01 · Failover Cluster Manager</p>
+<span class="path">PRDCL01 &gt; right-click &gt; More Actions &gt; Configure Cluster Quorum Settings &gt; Advanced quorum configuration</span>
+<p>Select Nodes وشيل الـ tick عن <code>SQLDR01</code>. بعدين Configure a file share witness بنفس الـ path <code>\\FSPRD01\witness</code>، Next، و Finish.</p>
+<p>هيك الـ production إله 3 votes، ولو الـ DR فصل ما بيأثر على الـ quorum.</p>
+<figure class="small"><img alt="SQLDR01 unticked" src="img/vote.png"/></figure>
+</div>
+<h2>3. ضيف SQLDR01 للـ Availability Group</h2>
+<div class="step">
+<h3><span class="n">13</span>Enable Always On على SQLDR01</h3>
+<p class="where">SQLDR01 · SQL Server 2022 Configuration Manager</p>
+<span class="path">SQL Server Services &gt; SQL Server (MSSQLSERVER) &gt; right-click &gt; Properties &gt; Always On Availability Groups</span>
+<p>علّم Enable، Apply، OK، وبعدين right-click و Restart.</p>
+<figure class="small"><img alt="Enable Always On" src="img/enable.png"/></figure>
+</div>
+<div class="step">
+<h3><span class="n">14</span>أول إشي: IP للـ listener من الـ DR subnet</h3>
+<p class="where">SSMS · primary replica</p>
+<span class="path">Always On High Availability &gt; Availability Groups &gt; PRDAG &gt; Availability Group Listeners &gt; PRDLSN01 &gt; right-click &gt; Properties &gt; Add</span>
+<p>الـ Subnet <code>10.112.2.0/24</code>، الـ IPv4 <code>10.112.2.21</code>، OK، و OK.</p>
+<figure><img alt="Listener IP 10.112.2.21" src="img/lsnip.png"/></figure>
+<p>بدون هالـ IP، الـ Join بيفشل بـ error 19456.</p>
+<figure class="small"><img alt="Error 19456" src="img/error.png"/></figure>
+</div>
+<div class="step">
+<h3><span class="n">15</span>Add Replica</h3>
+<p class="where">SSMS · primary replica</p>
+<span class="path">PRDAG &gt; right-click &gt; Add Replica &gt; Next &gt; Connect</span>
+<p>بعدين <span class="ipath">Add Replica &gt; SQLDR01 &gt; Connect</span></p>
+<p>على SQLDR01: Automatic Failover بدون tick، Asynchronous commit، و Readable Secondary No. الـ Endpoint على 5022 زي ما هو.</p>
+<figure><img alt="SQLDR01 asynchronous, manual, readable No" src="img/replicas.png"/></figure>
+</div>
+<div class="step">
+<h3><span class="n">16</span>Automatic seeding</h3>
+<p class="where">SSMS · Add Replica to Availability Group</p>
+<p>Automatic seeding، Next، Next، و Finish. الـ warning تبع الـ listener عادي.</p>
+<figure><img alt="Automatic seeding" src="img/seeding.png"/></figure>
+<figure class="small"><img alt="Wizard completed successfully" src="img/joined.png"/></figure>
+</div>
+<div class="step">
+<h3><span class="n">17</span>تأكد إنه CoreDB وصلت للـ DR</h3>
+<p class="where">SQLPRD01 · SSMS</p>
+<span class="path">Connect &gt; Database Engine &gt; SQLDR01 &gt; Connect</span>
+<p>على SQLDR01 بتلاقي <code>CoreDB (Synchronizing)</code>، وهاد طبيعي مع الـ async.</p>
+<figure class="small"><img alt="CoreDB Synchronizing on SQLDR01" src="img/sync.png"/></figure>
+</div>
+<h2>4. الـ DR drill</h2>
+<div class="step">
+<h3><span class="n">18</span>خلّي الـ DR synchronous و readable</h3>
+<p class="where">SSMS · primary replica</p>
+<span class="path">PRDAG &gt; right-click &gt; Properties</span>
+<p>على SQLDR01: Synchronous commit و Readable Secondary Yes. استنى لحد ما تصير Synchronized، هيك الـ failover بدون data loss.</p>
+<figure><img alt="SQLDR01 synchronous and readable" src="img/drill.png"/></figure>
+</div>
+<div class="step">
+<h3><span class="n">19</span>Failover على SQLDR01</h3>
+<p class="where">SSMS · primary replica</p>
+<span class="path">PRDAG &gt; right-click &gt; Failover &gt; Next &gt; SQLDR01 &gt; Next &gt; Connect &gt; Next &gt; Finish</span>
+<p>بيطلع warning عن الـ quorum، عادي: الـ primary الجديد SQLDR01 إله vote 0.</p>
+<figure><img alt="Fail over to SQLDR01" src="img/failover.png"/></figure>
+</div>
+<div class="step">
+<h3><span class="n">20</span>تأكد إنه الـ listener صار على الـ DR</h3>
+<p class="where">SQLPRD01 · Failover Cluster Manager</p>
+<span class="path">Roles &gt; PRDAG &gt; Resources</span>
+<p>الـ IP <code>10.112.2.21</code> صار Online، و <code>10.112.1.21</code> Offline.</p>
+<figure><img alt="10.112.2.21 online" src="img/resources.png"/></figure>
+<p class="where">SQLPRD01 · CMD</p>
+<div class="cmd"><pre>nslookup PRDLSN01</pre></div>
+<p>الـ listener إله IPين، واحد لكل subnet.</p>
+<figure class="small"><img alt="nslookup PRDLSN01" src="img/nslookup.png"/></figure>
+<p class="where">SQLPRD01 · SSMS · PRDLSN01</p>
+<span class="path">Connect &gt; Database Engine &gt; PRDLSN01 &gt; Connect &gt; right-click &gt; New Query</span>
+<div class="cmd"><pre>SELECT @@SERVERNAME;</pre></div>
+<p>رجع <code>SQLDR01</code>: الـ application اللي بتشبك على الـ listener صارت على الـ DR.</p>
+<figure class="small"><img alt="SQLDR01" src="img/servername.png"/></figure>
+</div>
+<p class="done">الـ cluster IP <code>10.112.2.20</code> بيضل Offline، لأنه الـ cluster name بينتقل بس لو الـ production وقع كله.</p>
+<div class="step">
+<h3><span class="n">21</span>Fail back، ورجّع الـ DR async</h3>
+<p class="where">SSMS · SQLDR01 (primary)</p>
+<span class="path">PRDAG &gt; right-click &gt; Failover &gt; SQLPRD01 &gt; Next &gt; Finish</span>
+<p>بعدين <span class="ipath">PRDAG &gt; Properties</span> وعلى SQLDR01: Asynchronous commit و Readable Secondary No. الـ <code>SELECT @@SERVERNAME;</code> على الـ listener بيرجع <code>SQLPRD01</code>.</p>
+<figure><img alt="SQLDR01 asynchronous again" src="img/asyncback.png"/></figure>
+<p><span class="ipath">PRDAG &gt; right-click &gt; Show Dashboard</span>: لازم يكون Healthy.</p>
+<figure class="small"><img alt="Dashboard healthy" src="img/dashboard.png"/></figure>
+</div>
+<h2>5. الـ application والـ logins</h2>
+<div class="step">
+<h3><span class="n">22</span>MultiSubnetFailover</h3>
+<p class="where">الـ connection string تبع الـ application</p>
+<div class="cmd"><pre>MultiSubnetFailover=True</pre></div>
+<p>الـ application بتجرّب الـ IPين مع بعض وبتاخد اللي بيرد أول. بالـ SSMS نفس الإشي:</p>
+<span class="path">Connect &gt; Options &gt; Advanced &gt; Multi Subnet Failover &gt; True</span>
+<figure class="small"><img alt="Multi Subnet Failover True" src="img/msf.png"/></figure>
+</div>
+<div class="step">
+<h3><span class="n">23</span>الـ logins بنفس الـ SID والـ hash</h3>
+<p class="where">SQLPRD01 · SSMS · New Query</p>
+<p>الـ logins بالـ master، والـ master مش جوا الـ AG. هاي الـ query بتطلعلك الـ CREATE LOGIN جاهز:</p>
+<div class="cmd"><pre>SELECT name,
+CONVERT(VARCHAR(100), sid, 1) AS sid_hex,
+CONVERT(VARCHAR(512), password_hash, 1) AS hash_hex,
+'CREATE LOGIN [svc_app] WITH PASSWORD = '
++ CONVERT(VARCHAR(512), password_hash, 1) + ' HASHED, SID = '
++ CONVERT(VARCHAR(100), sid, 1)
++ ', DEFAULT_DATABASE = [CoreDB], CHECK_POLICY = ON, CHECK_EXPIRATION = OFF;' AS create_cmd
+FROM sys.sql_logins
+WHERE name = N'svc_app';</pre></div>
+<p>انسخ الـ <code>create_cmd</code> وشغّله على SQLDR01، وعلى SQLPRD02 لو مش موجود.</p>
+<figure><img alt="CREATE LOGIN with the same SID and hash" src="img/login.png"/></figure>
+</div>
+<p class="done">خلصنا: DR على subnet تانية، والـ application بتضل على <code>PRDLSN01</code> وين ما كان الـ primary.</p>
+<div class="end"><p><b>بالـ production</b></p><ul>
+<li>افتح الـ ports بين الـ sites: TCP 1433، TCP 5022، و 3343 (UDP و TCP) للـ cluster.</li>
+<li>الـ DR: Asynchronous commit و Manual failover، و vote 0.</li>
+<li>الـ password hash عامله زي الـ password نفسه، لا تشاركه.</li>
+<li>الـ DR drill كل quarter أو مرتين بالسنة، حسب الـ policy عندكم.</li>
+</ul></div>
+<footer>عندك سؤال؟ اكتبه بالتعليقات تحت <a href="https://youtu.be/FhS_WtlmJNA">الفيديو</a>. <b>DBA بالعربي</b> | @DBAbilArabi</footer>
+</main>
+<script>
+  document.querySelectorAll('.cmd').forEach(function (box) {
+    var b = document.createElement('button'); b.className = 'copy'; b.textContent = 'نسخ';
+    b.onclick = function () {
+      navigator.clipboard.writeText(box.querySelector('pre').innerText).then(function () {
+        b.textContent = 'تم'; setTimeout(function () { b.textContent = 'نسخ'; }, 1400);
+      });
+    };
+    box.appendChild(b);
+  });
+</script>
+</body>
+</html>
