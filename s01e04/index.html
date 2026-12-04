@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>SQL Server Transaction Log، ليش بيزيد وكيف تعمل الـ Shrink | DBA بالعربي</title>
+<meta content="الدليل المكتوب لفيديو الـ Transaction Log: ليش بيزيد، log backup و shrink مرة وحدة، و log backup job عشان ما يرجع، خطوة بخطوة مع صورة لكل خطوة." name="description"/>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet"/>
+<style>
+  /* Calm style (owner 2026-11-30: the old guides were too colorful, too detailed, too busy; longer is fine).
+     Two colors (ink + grey), yellow only as the thin line under a part title. No chips inside sentences,
+     no dark boxes, no callout boxes. The why is in the video: one or two short lines per step. */
+  :root { --ink: #1F2630; --grey: #6B7480; --line: #E6E8EC; --code: #F5F6F8; --accent: #F7CE46; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Cairo, 'Segoe UI', Tahoma, sans-serif; color: var(--ink); font-size: 18px; line-height: 1.9; background: #fff; }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 24px 60px; }
+  header img { height: 44px; }
+  h1 { font-size: 30px; line-height: 1.4; margin: 14px 0 4px; font-weight: 800; }
+  .lead { color: var(--grey); margin: 0 0 6px; }
+  .links a { color: var(--ink); font-weight: 600; margin-left: 20px; }
+  .lab { color: var(--grey); font-size: 16px; margin: 22px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
+  .lab p { margin: 2px 0; }
+  h2 { font-size: 21px; font-weight: 800; margin: 56px 0 0; padding-bottom: 6px; border-bottom: 3px solid var(--accent); display: inline-block; }
+  .step { margin: 34px 0 0; }
+  h3 { font-size: 20px; font-weight: 800; margin: 0; }
+  h3 .n { color: var(--grey); font-weight: 600; display: inline-block; unicode-bidi: isolate; margin-inline-end: 10px; }
+  .where { color: var(--grey); font-size: 15px; margin: 0 0 6px; }
+  .step p { margin: 4px 0 8px; }
+  code { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 15px; direction: ltr; unicode-bidi: isolate; }
+  .path { display: block; direction: ltr; text-align: left; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 14.5px; color: var(--grey); margin: 4px 0 8px; }
+  .cmd { position: relative; margin: 8px 0; }
+  pre { font-family: 'JetBrains Mono', Consolas, monospace; direction: ltr; text-align: left; background: var(--code); color: var(--ink);
+        border-radius: 6px; padding: 12px 64px 12px 16px; font-size: 15px; line-height: 1.6; margin: 0; white-space: pre-wrap; word-break: break-word; }
+  .copy { position: absolute; top: 8px; right: 8px; font-family: Cairo, sans-serif; font-size: 13px; border: 1px solid var(--line); border-radius: 4px;
+          padding: 0 10px; background: #fff; color: var(--grey); cursor: pointer; }
+  ul { margin: 4px 0 8px; padding-right: 20px; }
+  li { margin: 3px 0; }
+  figure { margin: 12px 0 0; }
+  figure img { display: block; max-width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+  figure.small img { max-width: 480px; }
+  .quiet { color: var(--grey); }
+  .end { margin: 56px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
+  .end ul { color: var(--ink); }
+  footer { margin-top: 36px; color: var(--grey); font-size: 15px; }
+  a { color: var(--ink); }
+  @media (max-width: 700px) {
+    body { font-size: 17px; } main { padding: 22px 16px 40px; } h1 { font-size: 25px; } figure.small img { max-width: 100%; }
+    code { overflow-wrap: anywhere; }
+  }
+  @page { size: A4; margin: 16mm 0; }
+  @media print {
+    main { max-width: none; padding: 0 18mm; } body { font-size: 15px; line-height: 1.8; }
+    pre { font-size: 13px; padding: 10px 14px; } .copy, .links, footer { display: none; }
+    figure img { max-height: 240px; } figure.small img { max-width: 360px; }
+    h2, h3, .where { break-after: avoid; } figure, .cmd, li { break-inside: avoid; }
+    p:has(+ .cmd) { break-after: avoid; } h2 { margin-top: 36px; }
+    .step { break-inside: avoid; } h2 + .step { break-before: avoid; }
+    .end { break-inside: avoid; }   /* the production notes stay together */   /* a step stays on one page with its picture (owner: longer is fine) */
+  }
+
+  /* added for the other guides: pictures side by side, inline paths, a done line */
+  .pair { display: flex; gap: 12px; align-items: flex-start; } .pair figure { flex: 1; min-width: 0; }
+  .ipath { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 15px; direction: ltr; unicode-bidi: isolate; color: var(--grey); }
+  .done { margin: 30px 0 0; }
+  @media (max-width: 700px) { .pair { flex-direction: column; } }
+  @media print { .pair figure img { max-height: 240px; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+<img alt="DBA بالعربي" class="logo" src="logo.png"/>
+<h1>SQL Server Transaction Log، ليش بيزيد وكيف تعمل <span class="nw">الـ Shrink</span></h1>
+<p class="lead">الـ transaction log قرب يصير قد الـ data: نعرف السبب، نعمل log backup و shrink مرة وحدة، وبعدين job عشان ما يرجع يزيد.</p>
+<p class="links"><a href="https://youtu.be/ttkBEPJZdgk">▶ الفيديو</a><a download="" href="S01E04_guide.pdf">⬇ PDF</a></p></header>
+<div class="lab"><p>الـ lab: AG اسمه PRDAG، الـ primary SQLPRD01 والـ secondary SQLPRD02. الـ database SalesDB جوا الـ AG، الـ data 4 GB والـ log 3 GB.</p><p>كل الخطوات على الـ primary. الـ SQL Server شغال بالـ gmsa_sql.</p></div>
+<h2>1. شو المشكلة؟</h2>
+<div class="step">
+<h3><span class="n">1</span>حجم الـ data والـ log</h3>
+<p class="where">SQLPRD01 · SSMS</p>
+<span class="path">SalesDB &gt; right-click &gt; Properties &gt; Files</span>
+<p>الـ data 4360 MB والـ log 3272 MB. الـ log قرب يصير قد الـ data.</p>
+<figure><img alt="SalesDB 4360 MB, SalesDB_log 3272 MB" src="img/files.png"/></figure>
+</div>
+<div class="step">
+<h3><span class="n">2</span>قديش مستخدم من الـ log؟</h3>
+<p class="where">SQLPRD01 · SSMS · New Query</p>
+<div class="cmd"><pre>DBCC SQLPERF(LOGSPACE);</pre></div>
+<p>SalesDB: الـ Log Space Used 92%. الـ log مليان جوا، مش بس كبير.</p>
+<figure class="small"><img alt="Log Space Used 92%" src="img/sqlperf.png"/></figure>
+</div>
+<div class="step">
+<h3><span class="n">3</span>ليش ما بيفضى؟</h3>
+<p class="where">SQLPRD01 · SSMS · New Query</p>
+<div class="cmd"><pre>SELECT name, recovery_model_desc, log_reuse_wait_desc
+FROM sys.databases;</pre></div>
+<p><code>LOG_BACKUP</code> يعني الـ log مستني log backup قبل ما يرجع يستعمل المساحة.</p>
+<figure class="small"><img alt="SalesDB LOG_BACKUP" src="img/reuse.png"/></figure>
+</div>
+<div class="step">
+<h3><span class="n">4</span>الـ Recovery model</h3>
+<p class="where">SQLPRD01 · SSMS</p>
+<span class="path">SalesDB &gt; right-click &gt; Properties &gt; Options &gt; Recovery model</span>
+<ul>
+<li>Simple: الـ log بيفضي حاله، بس ما في restore لنقطة معينة بالوقت.</li>
+<li>Full: restore لأي نقطة بالوقت، بس لازم log backups. والـ database اللي جوا الـ AG لازم تكون Full.</li>
+<li>Bulk-logged: مثل Full، بس الـ bulk operations بتاخد log أقل. نادر.</li>
+</ul>
+<p>عندنا Full وبتضل Full. الحل هو الـ log backup.</p>
+<figure><img alt="Recovery model Full" src="img/recovery.png"/></figure>
+</div>
+<h2>2. الحل مرة وحدة: Log backup و Shrink</h2>
+<div class="step">
+<h3><span class="n">5</span>Folder للـ log backups</h3>
+<p class="where">SQLPRD01 · File Explorer</p>
+<p>اعمل folder جديد <code>L:\T_LOGs_Backup</code>. بالـ production حطه على disk لحاله.</p>
+<p>الـ SQL Server هو اللي بيكتب فيه، بالـ service account تبعه:</p>
+<span class="path">SQL Server Configuration Manager &gt; SQL Server Services &gt; SQL Server (MSSQLSERVER) &gt; Log On As</span>
+<figure><img alt="CORP\gmsa_sql$" src="img/account.png"/></figure>
+</div>
+<div class="step">
+<h3><span class="n">6</span>Permission للـ service account</h3>
+<p class="where">SQLPRD01 · File Explorer</p>
+<span class="path">T_LOGs_Backup &gt; right-click &gt; Properties &gt; Security &gt; Edit &gt; Add</span>
+<span class="path">Object Types &gt; Service Accounts &gt; gmsa_sql &gt; Check Names &gt; OK</span>
+<p>علّم Full control، وبعدين Apply و OK.</p>
+<figure class="small"><img alt="gmsa_sql Full control" src="img/perms.png"/></figure>
+</div>
+<div class="step">
+<h3><span class="n">7</span>Transaction Log backup</h3>
+<p class="where">SQLPRD01 · SSMS</p>
+<span class="path">SalesDB &gt; right-click &gt; Tasks &gt; Back Up</span>
+<ul>
+<li>الـ Backup type: Full كل الـ database، و Differential التغييرات من آخر full، و Transaction Log الـ log من آخر log backup. بنختار Transaction Log.</li>
+<li>بالـ Destination: Remove، وبعدين Add <code>L:\T_LOGs_Backup\SalesDB_LOGs_backup.trn</code></li>
+<li>وبالآخر: <span class="ipath">Backup Options &gt; Set backup compression &gt; Compress backup &gt; OK</span></li>
+</ul>
+<figure><img alt="Back Up Database, Transaction Log" src="img/backup.png"/></figure>
+<p>نفس الإشي كـ query:</p>
+<div class="cmd"><pre>BACKUP LOG SalesDB TO DISK = N'L:\T_LOGs_Backup\SalesDB_LOGs_backup.trn' WITH COMPRESSION;</pre></div>
+<p>بعد الـ backup الـ used صار 2.27%، بس الـ file لسه 3272 MB.</p>
+<figure class="small"><img alt="Log Space Used 2.27%" src="img/afterbak.png"/></figure>
+</div>
+<div class="step">
+<h3><span class="n">8</span>Shrink للـ log file</h3>
+<p class="where">SQLPRD01 · SSMS</p>
+<p><span class="ipath">SalesDB &gt; right-click &gt; Tasks &gt; Shrink &gt; Files</span>، والـ File type: Log.</p>
+<ul>
+<li>Release unused space: بيقص الفاضي من آخر الـ file بس.</li>
+<li>Reorganize pages before releasing unused space: بيوصل للحجم اللي بتكتبه. هاد اللي بنختاره، 500 MB.</li>
+<li>Empty file by migrating the data: للـ data files، مش للـ log.</li>
+</ul>
+<figure class="small"><img alt="Shrink File, Log" src="img/shrink.png"/></figure>
+<p>نفس الإشي كـ query:</p>
+<div class="cmd"><pre>USE SalesDB;
+DBCC SHRINKFILE (N'SalesDB_log', 500);</pre></div>
+</div>
+<div class="step">
+<h3><span class="n">9</span>ما صغر؟ log backup كمان مرة</h3>
+<p class="where">SQLPRD01 · SSMS</p>
+<p>أول shrink نزل بس لـ 3208 MB، لأنه الجزء الـ active من الـ log بآخر الـ file.</p>
+<p>اعمل log backup و shrink كمان مرة (خطوة 7 و 8). أحياناً بدها مرتين أو تلاتة.</p>
+<p>نزل لـ 520 MB، مش 500 بالزبط: الـ shrink بيقص VLFs كاملة.</p>
+<figure><img alt="3208 MB, then 520 MB" src="img/sizes.png"/></figure>
+</div>
+<p class="done">الـ shrink مرة وحدة بس، مش كل يوم.</p>
+<h2>3. عشان ما يرجع يزيد: Log backup job</h2>
+<div class="step">
+<h3><span class="n">10</span>Maintenance Plan Wizard</h3>
+<p class="where">SQLPRD01 · SSMS · Management</p>
+<span class="path">Maintenance Plans &gt; right-click &gt; Maintenance Plan Wizard &gt; Next</span>
+<p>الـ Name: <code>T_LOGs_Backup</code>، و Single schedule for the entire plan، وبعدين Change.</p>
+</div>
+<div class="step">
+<h3><span class="n">11</span>الـ Schedule: Daily، كل ساعة</h3>
+<p class="where">SQLPRD01 · SSMS · New Job Schedule</p>
+<p>انتبه: الـ default هو Weekly، Sunday، يعني log backup بس يوم الأحد.</p>
+<ul>
+<li>Daily: كل يوم. هاد اللي بنختاره.</li>
+<li>Weekly: أيام بتختارها. Monthly: مرة بالشهر. غلط للـ log backup.</li>
+</ul>
+<p>حط Daily، وكل 1 hour. لازم الـ Summary يقول every day.</p>
+<figure><img alt="Weekly Sunday (default), then Daily every 1 hour" src="img/schedule.png"/></figure>
+</div>
+<div class="step">
+<h3><span class="n">12</span>الـ Tasks</h3>
+<p class="where">SQLPRD01 · SSMS · Maintenance Plan Wizard</p>
+<p>علّم Back Up Database (Transaction Log) و Maintenance Cleanup Task، وبعدين Next و Next.</p>
+<figure class="small"><img alt="Back Up Database (Transaction Log), Maintenance Cleanup Task" src="img/tasks.png"/></figure>
+</div>
+<div class="step">
+<h3><span class="n">13</span>الـ Backup task</h3>
+<p class="where">SQLPRD01 · SSMS · Maintenance Plan Wizard</p>
+<ul>
+<li>بالـ General: <span class="ipath">Database(s) &gt; These databases &gt; SalesDB &gt; OK</span></li>
+<li>بالـ Destination: Create a backup file for every database و Create a sub-directory for each database، والـ Folder <code>L:\T_LOGs_Backup</code>، والـ extension <code>trn</code>.</li>
+<li>بالـ Options: Compress backup. CPU أكثر شوي، ومساحة أقل.</li>
+</ul>
+<figure class="small"><img alt="Destination L:\T_LOGs_Backup, sub-directory, trn" src="img/dest.png"/></figure>
+</div>
+<div class="step">
+<h3><span class="n">14</span>الـ Cleanup task</h3>
+<p class="where">SQLPRD01 · SSMS · Maintenance Plan Wizard</p>
+<ul>
+<li>Backup files، و Search folder and delete files based on an extension.</li>
+<li>الـ Folder <code>L:\T_LOGs_Backup</code>، والـ File extension <code>trn</code>.</li>
+<li>علّم Include first-level subfolders، لأنه الـ trn جوا sub-folder اسمه SalesDB.</li>
+<li>والـ Delete files older than على 1 Week(s).</li>
+</ul>
+<p>بعدين Next، Next، Finish، و Close.</p>
+<figure class="small"><img alt="Cleanup task, Include first-level subfolders" src="img/cleanup.png"/></figure>
+</div>
+<div class="step">
+<h3><span class="n">15</span>شغّل الـ job</h3>
+<p class="where">SQLPRD01 · SSMS · SQL Server Agent</p>
+<span class="path">Jobs &gt; T_LOGs_Backup.Subplan_1 &gt; right-click &gt; Start Job at Step</span>
+<figure class="small"><img alt="Start Jobs Success" src="img/jobok.png"/></figure>
+<p>طلع Success. بس روح على <code>L:\T_LOGs_Backup\SalesDB</code>: فاضي!</p>
+<figure><img alt="SalesDB folder empty" src="img/empty.png"/></figure>
+</div>
+<div class="step">
+<h3><span class="n">16</span>Backup Preferences: Primary</h3>
+<p class="where">SQLPRD01 · SSMS · Always On High Availability</p>
+<span class="path">Availability Groups &gt; PRDAG &gt; right-click &gt; Properties &gt; Backup Preferences</span>
+<ul>
+<li>Prefer Secondary (الـ default): الـ backup على الـ secondary، فالـ job على الـ primary بيطلع Success بدون backup.</li>
+<li>Secondary only: أبداً على الـ primary.</li>
+<li>Primary: دايماً على الـ primary. هاد اللي بنختاره، لأنه الـ job على الـ primary.</li>
+<li>Any Replica: على أي replica.</li>
+</ul>
+<figure class="small"><img alt="Backup Preferences Primary" src="img/prefs.png"/></figure>
+<p>OK، وشغّل الـ job كمان مرة (خطوة 15). هلأ الـ trn موجود:</p>
+<figure><img alt="The trn file in the SalesDB folder" src="img/trn.png"/></figure>
+</div>
+<p class="done">كل ساعة log backup بيفضي الـ log، فالـ file ما بيرجع يزيد.</p>
+<h2>4. لو الـ log رجع يزيد</h2>
+<div class="step">
+<h3><span class="n">17</span>شوف الـ log_reuse_wait_desc</h3>
+<p class="where">SQLPRD01 · SSMS · New Query</p>
+<div class="cmd"><pre>SELECT name, recovery_model_desc, log_reuse_wait_desc
+FROM sys.databases;</pre></div>
+<ul>
+<li><code>LOG_BACKUP</code>: اعمل log backup، وتأكد إنه الـ job شغال.</li>
+<li><code>OLDEST_PAGE</code>: اعمل <code>CHECKPOINT</code> على هاي الـ database.</li>
+<li><code>AVAILABILITY_REPLICA</code>: الـ secondary مش synchronized. صلّح الـ sync بين الـ nodes أول.</li>
+</ul>
+<div class="cmd"><pre>USE msdb;
+CHECKPOINT;</pre></div>
+<p>بالـ lab الـ msdb كان <code>OLDEST_PAGE</code>، وبعد الـ CHECKPOINT صار <code>NOTHING</code>.</p>
+<figure><img alt="msdb OLDEST_PAGE, then NOTHING" src="img/oldest.png"/></figure>
+</div>
+<p class="done">خلصنا: عرفنا السبب، رجّعنا المساحة، والـ job بيمنعه يرجع.</p>
+<div class="end"><p><b>بالـ production</b></p><ul>
+<li>اعمل نفس الـ folder والـ plan على SQLPRD02، عشان يضل في log backup بعد الـ failover.</li>
+<li>الـ log backups على disk لحالها، مش مع الـ .ldf.</li>
+<li>احتفظ بالـ log backups أكثر من مدة الـ full backup، مثلاً أسبوعين إذا الـ full أسبوعي.</li>
+<li>الـ autogrowth للـ log بالـ MB، مش بالنسبة.</li>
+</ul></div>
+<footer>عندك سؤال؟ اكتبه بالتعليقات تحت <a href="https://youtu.be/ttkBEPJZdgk">الفيديو</a>. <b>DBA بالعربي</b> | @DBAbilArabi</footer>
+</main>
+<script>
+  document.querySelectorAll('.cmd').forEach(function (box) {
+    var b = document.createElement('button'); b.className = 'copy'; b.textContent = 'نسخ';
+    b.onclick = function () {
+      navigator.clipboard.writeText(box.querySelector('pre').innerText).then(function () {
+        b.textContent = 'تم'; setTimeout(function () { b.textContent = 'نسخ'; }, 1400);
+      });
+    };
+    box.appendChild(b);
+  });
+</script>
+</body>
+</html>
