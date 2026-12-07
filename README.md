@@ -12,3 +12,4 @@ Site: https://dbabilarabi.github.io/
 | S01E02 Always On Availability Group | https://dbabilarabi.github.io/s01e02/ |
 | S01E03 Always On DR replica and DR drill | https://dbabilarabi.github.io/s01e03/ |
 | S01E04 Transaction log growth and shrink | https://dbabilarabi.github.io/s01e04/ |
+| S01E05 TDE encryption on an Always On AG | https://dbabilarabi.github.io/s01e05/ |

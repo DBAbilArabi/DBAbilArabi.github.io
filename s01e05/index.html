@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL Server TDE Encryption على Always On AG، خطوة بخطوة | DBA بالعربي</title>
+<meta name="description" content="الدليل المكتوب لفيديو الـ TDE على Always On AG: الـ master key والـ certificate والـ backup تبعها، نفس الـ certificate على الـ secondary، والـ encryption من الـ GUI، وشو تعمل لو الـ secondary صار Not Synchronizing.">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  /* Calm style (owner 2026-11-30: the old guides were too colorful, too detailed, too busy; longer is fine).
+     Two colors (ink + grey), yellow only as the thin line under a part title. No chips inside sentences,
+     no dark boxes, no callout boxes. The why is in the video: one or two short lines per step. */
+  :root { --ink: #1F2630; --grey: #6B7480; --line: #E6E8EC; --code: #F5F6F8; --accent: #F7CE46; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Cairo, 'Segoe UI', Tahoma, sans-serif; color: var(--ink); font-size: 18px; line-height: 1.9; background: #fff; }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 24px 60px; }
+  header img { height: 44px; }
+  h1 { font-size: 30px; line-height: 1.4; margin: 14px 0 4px; font-weight: 800; }
+  .lead { color: var(--grey); margin: 0 0 6px; }
+  .links a { color: var(--ink); font-weight: 600; margin-left: 20px; }
+  .lab { color: var(--grey); font-size: 16px; margin: 22px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
+  .lab p { margin: 2px 0; }
+  h2 { font-size: 21px; font-weight: 800; margin: 56px 0 0; padding-bottom: 6px; border-bottom: 3px solid var(--accent); display: inline-block; }
+  .step { margin: 34px 0 0; }
+  h3 { font-size: 20px; font-weight: 800; margin: 0; }
+  h3 .n { color: var(--grey); font-weight: 600; display: inline-block; unicode-bidi: isolate; margin-inline-end: 10px; }
+  .where { color: var(--grey); font-size: 15px; margin: 0 0 6px; }
+  .step p { margin: 4px 0 8px; }
+  code { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 15px; direction: ltr; unicode-bidi: isolate; }
+  .path { display: block; direction: ltr; text-align: left; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 14.5px; color: var(--grey); margin: 4px 0 8px; }
+  .cmd { position: relative; margin: 8px 0; }
+  pre { font-family: 'JetBrains Mono', Consolas, monospace; direction: ltr; text-align: left; background: var(--code); color: var(--ink);
+        border-radius: 6px; padding: 12px 64px 12px 16px; font-size: 15px; line-height: 1.6; margin: 0; white-space: pre-wrap; word-break: break-word; }
+  .copy { position: absolute; top: 8px; right: 8px; font-family: Cairo, sans-serif; font-size: 13px; border: 1px solid var(--line); border-radius: 4px;
+          padding: 0 10px; background: #fff; color: var(--grey); cursor: pointer; }
+  ul { margin: 4px 0 8px; padding-right: 20px; }
+  li { margin: 3px 0; }
+  figure { margin: 12px 0 0; }
+  figure img { display: block; max-width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+  figure.small img { max-width: 480px; }
+  .quiet { color: var(--grey); }
+  .end { margin: 56px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
+  .end ul { color: var(--ink); }
+  footer { margin-top: 36px; color: var(--grey); font-size: 15px; }
+  a { color: var(--ink); }
+  @media (max-width: 700px) {
+    body { font-size: 17px; } main { padding: 22px 16px 40px; } h1 { font-size: 25px; } figure.small img { max-width: 100%; }
+    code { overflow-wrap: anywhere; }
+  }
+  @page { size: A4; margin: 16mm 0; }
+  @media print {
+    main { max-width: none; padding: 0 18mm; } body { font-size: 15px; line-height: 1.8; }
+    pre { font-size: 13px; padding: 10px 14px; } .copy, .links, footer { display: none; }
+    figure img { max-height: 240px; } figure.small img { max-width: 360px; }
+    h2, h3, .where { break-after: avoid; } figure, .cmd, li { break-inside: avoid; }
+    p:has(+ .cmd) { break-after: avoid; } h2 { margin-top: 36px; }
+    .step { break-inside: avoid; } h2 + .step { break-before: avoid; }
+    .end { break-inside: avoid; }   /* the production notes stay together */   /* a step stays on one page with its picture (owner: longer is fine) */
+  }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <img src="logo.png" alt="DBA بالعربي">
+  <h1>SQL Server TDE Encryption على Always On AG، خطوة بخطوة</h1>
+  <p class="lead">TDE لـ database جوا Always On AG، من الـ master key لحد ما تصير encrypted على الـ 2 nodes.</p>
+  <p class="links"><a href="https://youtu.be/fdU8pxrbNLg">▶ الفيديو</a><a href="S01E05_guide.pdf" download>⬇ PDF</a></p>
+</header>
+
+<div class="lab">
+  <p>الـ lab: AG اسمه PRDAG، الـ primary SQLPRD01 والـ secondary SQLPRD02، والـ database CoreDB. الـ SQL Server شغال بالـ gmsa_sql.</p>
+  <p>بالـ commands حط password قوي إلك مكان YourStrongPassword. اللي بالصور password لـ lab بس.</p>
+</div>
+
+<h2>1. SQLPRD01: الـ master key والـ certificate</h2>
+
+<div class="step">
+  <h3><span class="n">1</span>CoreDB مش encrypted</h3>
+  <p class="where">SQLPRD01 · SSMS · New Query</p>
+  <div class="cmd"><pre>SELECT name, is_encrypted
+FROM sys.databases;</pre></div>
+  <p>صفر يعني مش encrypted، و 1 يعني الـ TDE شغال.</p>
+  <figure class="small"><img src="img/check.png" alt="CoreDB is_encrypted 0"></figure>
+</div>
+
+<div class="step">
+  <h3><span class="n">2</span>Database Master Key</h3>
+  <p class="where">SQLPRD01 · SSMS · New Query</p>
+  <div class="cmd"><pre>USE master;
+CREATE MASTER KEY ENCRYPTION BY PASSWORD = 'YourStrongPassword';</pre></div>
+  <p>ما إله GUI. واحد لكل server، بيعيش بالـ master. احفظ الـ password.</p>
+  <figure><img src="img/dmk.png" alt="CREATE MASTER KEY"></figure>
+</div>
+
+<div class="step">
+  <h3><span class="n">3</span>الـ Certificate</h3>
+  <p class="where">SQLPRD01 · SSMS · New Query</p>
+  <div class="cmd"><pre>CREATE CERTIFICATE TDE_Cert
+WITH SUBJECT = 'TDE certificate for CoreDB',
+     EXPIRY_DATE = '20761231';</pre></div>
+  <ul>
+    <li><code>SUBJECT</code> وصف، أي نص.</li>
+    <li><code>EXPIRY_DATE</code> بدونه سنة وحدة. الـ TDE بيضل شغال بعدها، بس التاريخ البعيد بيريحك من الـ audit.</li>
+  </ul>
+  <figure><img src="img/cert.png" alt="CREATE CERTIFICATE TDE_Cert"></figure>
+</div>
+
+<div class="step">
+  <h3><span class="n">4</span>Folder للـ backup</h3>
+  <p class="where">SQLPRD01 · File Explorer</p>
+  <p>اعمل folder جديد <code>C:\TDE</code>. الـ SQL Server هو اللي بيكتب فيه، بالـ service account تبعه:</p>
+  <span class="path">SQL Server Configuration Manager > SQL Server Services > Log On As</span>
+  <figure><img src="img/account.png" alt="CORP\gmsa_sql$"></figure>
+</div>
+
+<div class="step">
+  <h3><span class="n">5</span>Permission للـ gmsa_sql</h3>
+  <p class="where">SQLPRD01 · File Explorer</p>
+  <span class="path">TDE > Properties > Security > Edit > Add</span>
+  <span class="path">Object Types > Service Accounts > gmsa_sql > Check Names > OK</span>
+  <p>علّم Full control، و Apply و OK.</p>
+  <figure class="small"><img src="img/perms.png" alt="gmsa_sql Full control"></figure>
+</div>
+
+<div class="step">
+  <h3><span class="n">6</span>Backup للـ certificate</h3>
+  <p class="where">SQLPRD01 · SSMS · New Query</p>
+  <div class="cmd"><pre>BACKUP CERTIFICATE TDE_Cert
+TO FILE = 'C:\TDE\TDE_Cert.cer'
+WITH PRIVATE KEY (
+    FILE = 'C:\TDE\TDE_Cert.pvk',
+    ENCRYPTION BY PASSWORD = 'YourStrongPassword');</pre></div>
+  <ul>
+    <li><code>TO FILE</code> الـ certificate.</li>
+    <li><code>WITH PRIVATE KEY</code> الـ private key. بدونه الـ certificate ما بتنفع.</li>
+    <li><code>ENCRYPTION BY PASSWORD</code> بيحمي ملف الـ private key، وبتحتاجه بالـ restore.</li>
+  </ul>
+  <p>بدون هاد الـ backup ما في restore للـ database على أي server تاني. طلعوا ملفين:</p>
+  <figure><img src="img/files.png" alt="TDE_Cert.cer and TDE_Cert.pvk"></figure>
+</div>
+
+<h2>2. SQLPRD02: نفس الـ certificate</h2>
+
+<div class="step">
+  <h3><span class="n">7</span>انسخ الملفين</h3>
+  <p class="where">SQLPRD02 · File Explorer</p>
+  <p>انسخ الملفين لـ <code>C:\TDE</code> على SQLPRD02، وأعطي gmsa_sql نفس الـ permission.</p>
+  <figure><img src="img/files2.png" alt="SQLPRD02 C:\TDE"></figure>
+</div>
+
+<div class="step">
+  <h3><span class="n">8</span>Master key ونفس الـ certificate</h3>
+  <p class="where">SQLPRD02 · SSMS · New Query</p>
+  <div class="cmd"><pre>USE master;
+CREATE MASTER KEY ENCRYPTION BY PASSWORD = 'YourStrongPassword';
+
+CREATE CERTIFICATE TDE_Cert
+FROM FILE = 'C:\TDE\TDE_Cert.cer'
+WITH PRIVATE KEY (
+    FILE = 'C:\TDE\TDE_Cert.pvk',
+    DECRYPTION BY PASSWORD = 'YourStrongPassword');</pre></div>
+  <ul>
+    <li>الـ master key هون إله لحاله، والـ password تبعه مش لازم يكون نفس الـ primary.</li>
+    <li><code>FROM FILE</code> نفس الـ certificate من الـ backup، مش واحدة جديدة.</li>
+    <li><code>DECRYPTION BY PASSWORD</code> نفس الـ password تبع الـ backup بخطوة 6.</li>
+  </ul>
+  <figure><img src="img/restore.png" alt="CREATE CERTIFICATE FROM FILE on SQLPRD02"></figure>
+</div>
+
+<h2>3. SQLPRD01: الـ encryption</h2>
+
+<div class="step">
+  <h3><span class="n">9</span>الـ Database Encryption Key</h3>
+  <p class="where">SQLPRD01 · SSMS</p>
+  <span class="path">CoreDB > Tasks > Manage Database Encryption</span>
+  <ul>
+    <li>الـ <bdi>Encryption Algorithm</bdi> فيه <bdi>AES 128</bdi> و <bdi>AES 192</bdi> و <bdi>AES 256</bdi>: كل ما الرقم أكبر أقوى، والسرعة تقريباً نفسها. و <bdi>Triple DES</bdi> قديم. بنختار <bdi>AES 256</bdi>.</li>
+    <li>الـ <bdi>Use server certificate</bdi> هو الـ <bdi>TDE_Cert</bdi>، وهاد اللي بنختاره. والـ <bdi>Use server asymmetric key</bdi> بديل نادر.</li>
+    <li>خلي الـ <bdi>Set Database Encryption On</bdi> فاضي هلأ، و OK.</li>
+  </ul>
+  <figure class="small"><img src="img/dek.png" alt="AES 256, TDE_Cert"></figure>
+  <p class="quiet">نفس الإشي كـ query:</p>
+  <div class="cmd"><pre>USE CoreDB;
+CREATE DATABASE ENCRYPTION KEY
+WITH ALGORITHM = AES_256
+ENCRYPTION BY SERVER CERTIFICATE TDE_Cert;</pre></div>
+</div>
+
+<div class="step">
+  <h3><span class="n">10</span>Set Database Encryption On</h3>
+  <p class="where">SQLPRD01 · SSMS</p>
+  <span class="path">CoreDB > Tasks > Manage Database Encryption</span>
+  <ul>
+    <li>الـ <bdi>Re-Encrypt Database Encryption Key</bdi> بيحمي الـ key بـ certificate تانية، لما تجدد الـ certificate.</li>
+    <li>الـ <bdi>Regenerate Database Encryption Key</bdi> بيعمل key جديد، وبيرجع يعمل encrypt لكل الـ database.</li>
+    <li>الـ <bdi>Set Database Encryption On</bdi> بيشغل الـ encryption. علّم عليه، و OK.</li>
+  </ul>
+  <figure class="small"><img src="img/seton.png" alt="Set Database Encryption On"></figure>
+  <p class="quiet">نفس الإشي كـ query:</p>
+  <div class="cmd"><pre>ALTER DATABASE CoreDB SET ENCRYPTION ON;</pre></div>
+</div>
+
+<div class="step">
+  <h3><span class="n">11</span>شيك على الـ 2 nodes</h3>
+  <p class="where">SQLPRD01 + SQLPRD02 · SSMS · New Query</p>
+  <div class="cmd"><pre>SELECT DB_NAME(database_id) AS db, encryption_state_desc,
+       percent_complete, key_algorithm, key_length
+FROM sys.dm_database_encryption_keys;</pre></div>
+  <p>لازم يطلع ENCRYPTED و AES 256 على الـ 2 nodes. الـ tempdb كمان بيصير encrypted لحاله.</p>
+  <figure class="small"><img src="img/progress.png" alt="ENCRYPTED on both nodes"></figure>
+  <p>الـ database بتضل online، بس الـ encryption بياخد CPU و I/O، فاعمله off-peak. وبتقدر توقفه وترجعه:</p>
+  <div class="cmd"><pre>ALTER DATABASE CoreDB SET ENCRYPTION SUSPEND;
+ALTER DATABASE CoreDB SET ENCRYPTION RESUME;</pre></div>
+</div>
+
+<div class="step">
+  <h3><span class="n">12</span>امسح الملفات من السيرفرات</h3>
+  <p class="where">SQLPRD01 + SQLPRD02 · File Explorer</p>
+  <p>خبي الملفين والـ password بمكان آمن offline، وبعدين امسح <code>C:\TDE</code> من الـ 2 servers.</p>
+</div>
+
+<h2>4. لو الـ secondary صار Not Synchronizing</h2>
+
+<div class="step">
+  <h3><span class="n">13</span>ليش صار هيك؟</h3>
+  <p class="where">SQLPRD01 · SSMS</p>
+  <p>إذا عملت الـ key بخطوة 9 قبل ما الـ certificate توصل SQLPRD02، الـ SSMS بيحذرك:</p>
+  <figure><img src="img/warn.png" alt="The certificate has not been backed up"></figure>
+  <p>والـ secondary بيوقف، لأنه ما عنده الـ certificate اللي بتفتح الـ key:</p>
+  <figure><img src="img/dash.png" alt="SQLPRD02 Not Synchronizing"></figure>
+</div>
+
+<div class="step">
+  <h3><span class="n">14</span>الحل</h3>
+  <p class="where">SQLPRD02 · SSMS</p>
+  <p>اعمل خطوات 4 لـ 8، وبعدين Resume على SQLPRD02:</p>
+  <span class="path">PRDAG > Availability Databases > CoreDB > Resume Data Movement</span>
+  <figure><img src="img/resume.png" alt="Resume Data Movement"></figure>
+  <p class="quiet">نفس الإشي كـ query، على SQLPRD02:</p>
+  <div class="cmd"><pre>ALTER DATABASE CoreDB SET HADR RESUME;</pre></div>
+  <p>رجع كل إشي Synchronized. كمّل من خطوة 10.</p>
+  <figure><img src="img/healthy.png" alt="Healthy"></figure>
+</div>
+
+<div class="end">
+  <p><b>بالـ production</b></p>
+  <ul>
+    <li>الملفين والـ password بمكان آمن offline. بدونهم ما في restore على أي server تاني.</li>
+    <li>replica جديدة أو restore على server تاني: الـ certificate أول إشي.</li>
+    <li>لو الـ certificate صارت expired، الـ TDE بيضل شغال. للتجديد: certificate جديدة على كل الـ replicas، وبعدين Re-Encrypt بخطوة 10.</li>
+  </ul>
+</div>
+
+<footer>عندك سؤال؟ اكتبه بالتعليقات تحت <a href="https://youtu.be/fdU8pxrbNLg">الفيديو</a>. DBA بالعربي</footer>
+</main>
+
+<script>
+  document.querySelectorAll('.cmd').forEach(function (box) {
+    var b = document.createElement('button'); b.className = 'copy'; b.textContent = 'نسخ';
+    b.onclick = function () {
+      navigator.clipboard.writeText(box.querySelector('pre').innerText).then(function () {
+        b.textContent = 'تم'; setTimeout(function () { b.textContent = 'نسخ'; }, 1400);
+      });
+    };
+    box.appendChild(b);
+  });
+</script>
+</body>
+</html>
