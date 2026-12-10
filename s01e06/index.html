@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL Server Audit على Always On AG، خطوة بخطوة | DBA بالعربي</title>
+<meta name="description" content="الدليل المكتوب لفيديو الـ SQL Server Audit على Always On AG: الـ Server Audit والـ Server Audit Specification والـ Database Audit Specification من الـ GUI، قراءة الـ audit بـ query، ونفس الـ AUDIT_GUID على الـ secondary.">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  /* Calm style (owner 2026-11-30: the old guides were too colorful, too detailed, too busy; longer is fine).
+     Two colors (ink + grey), yellow only as the thin line under a part title. No chips inside sentences,
+     no dark boxes, no callout boxes. The why is in the video: one or two short lines per step. */
+  :root { --ink: #1F2630; --grey: #6B7480; --line: #E6E8EC; --code: #F5F6F8; --accent: #F7CE46; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Cairo, 'Segoe UI', Tahoma, sans-serif; color: var(--ink); font-size: 18px; line-height: 1.9; background: #fff; }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 24px 60px; }
+  header img { height: 44px; }
+  h1 { font-size: 30px; line-height: 1.4; margin: 14px 0 4px; font-weight: 800; }
+  .lead { color: var(--grey); margin: 0 0 6px; }
+  .links a { color: var(--ink); font-weight: 600; margin-left: 20px; }
+  .lab { color: var(--grey); font-size: 16px; margin: 22px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
+  .lab p { margin: 2px 0; }
+  h2 { font-size: 21px; font-weight: 800; margin: 56px 0 0; padding-bottom: 6px; border-bottom: 3px solid var(--accent); display: inline-block; }
+  .step { margin: 34px 0 0; }
+  h3 { font-size: 20px; font-weight: 800; margin: 0; }
+  h3 .n { color: var(--grey); font-weight: 600; display: inline-block; unicode-bidi: isolate; margin-inline-end: 10px; }
+  .where { color: var(--grey); font-size: 15px; margin: 0 0 6px; }
+  .step p { margin: 4px 0 8px; }
+  code { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 15px; direction: ltr; unicode-bidi: isolate; }
+  .path { display: block; direction: ltr; text-align: left; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 14.5px; color: var(--grey); margin: 4px 0 8px; }
+  .cmd { position: relative; margin: 8px 0; }
+  pre { font-family: 'JetBrains Mono', Consolas, monospace; direction: ltr; text-align: left; background: var(--code); color: var(--ink);
+        border-radius: 6px; padding: 12px 64px 12px 16px; font-size: 15px; line-height: 1.6; margin: 0; white-space: pre-wrap; word-break: break-word; }
+  .copy { position: absolute; top: 8px; right: 8px; font-family: Cairo, sans-serif; font-size: 13px; border: 1px solid var(--line); border-radius: 4px;
+          padding: 0 10px; background: #fff; color: var(--grey); cursor: pointer; }
+  ul { margin: 4px 0 8px; padding-right: 20px; }
+  li { margin: 3px 0; }
+  figure { margin: 12px 0 0; }
+  figure img { display: block; max-width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+  figure.small img { max-width: 480px; }
+  .quiet { color: var(--grey); }
+  .end { margin: 56px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
+  .end ul { color: var(--ink); }
+  footer { margin-top: 36px; color: var(--grey); font-size: 15px; }
+  a { color: var(--ink); }
+  @media (max-width: 700px) {
+    body { font-size: 17px; } main { padding: 22px 16px 40px; } h1 { font-size: 25px; } figure.small img { max-width: 100%; }
+    code { overflow-wrap: anywhere; }
+  }
+  @page { size: A4; margin: 16mm 0; }
+  @media print {
+    main { max-width: none; padding: 0 18mm; } body { font-size: 15px; line-height: 1.8; }
+    pre { font-size: 13px; padding: 10px 14px; } .copy, .links, footer { display: none; }
+    figure img { max-height: 240px; } figure.small img { max-width: 360px; }
+    h2, h3, .where { break-after: avoid; } figure, .cmd, li { break-inside: avoid; }
+    p:has(+ .cmd) { break-after: avoid; } h2 { margin-top: 36px; }
+    .step { break-inside: avoid; } h2 + .step { break-before: avoid; }
+    .end { break-inside: avoid; }   /* the production notes stay together */   /* a step stays on one page with its picture (owner: longer is fine) */
+  }
+  .nw { white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <img src="logo.png" alt="DBA بالعربي">
+  <h1>SQL Server Audit على Always On AG، خطوة بخطوة</h1>
+  <p class="lead">مين عمل إيش وإمتى: الـ audit من الـ GUI، قراءته بـ query، وكيف يضل شغال على الـ secondary بعد الـ failover.</p>
+  <p class="links"><a href="https://youtu.be/uAHAA9OwcPo">▶ الفيديو</a><a href="S01E06_guide.pdf" download>⬇ PDF</a></p>
+</header>
+
+<div class="lab">
+  <p>الـ lab: AG اسمه PRDAG، الـ primary SQLPRD01 والـ secondary SQLPRD02، والـ database CoreDB فيها table اسمها dbo.Customers.</p>
+  <p>الـ login svc_app عنده db_datareader بس. الـ SQL Server شغال بالـ gmsa_sql.</p>
+  <p>الـ audit إله 3 قطع: الـ Server Audit (وين بينكتب)، الـ Server Audit Specification (شو بنراقب على السيرفر كله)، والـ Database Audit Specification (شو بنراقب جوا database وحدة).</p>
+</div>
+
+<h2>1. SQLPRD01: وين بينكتب الـ audit</h2>
+
+<div class="step">
+  <h3><span class="n">1</span>Folder للـ audit files</h3>
+  <p class="where">SQLPRD01 · File Explorer</p>
+  <p>اعمل folder جديد <code>C:\Audit</code>. الـ SQL Server هو اللي بيكتب فيه، بالـ service account تبعه:</p>
+  <span class="path">SQL Server Configuration Manager > SQL Server Services > Log On As</span>
+  <figure><img src="img/account.png" alt="CORP\gmsa_sql$"></figure>
+</div>
+
+<div class="step">
+  <h3><span class="n">2</span>Permission للـ gmsa_sql</h3>
+  <p class="where">SQLPRD01 · File Explorer</p>
+  <span class="path">Audit > Properties > Security > Edit > Add</span>
+  <span class="path">Object Types > Service Accounts > gmsa_sql > Check Names > OK</span>
+  <p>علّم Full control، و Apply و OK. الـ Modify كمان بيكفي، لأنه الـ SQL Server بيكتب وبيمسح أقدم file بس.</p>
+  <figure><img src="img/perms.png" alt="gmsa_sql Full control"></figure>
+</div>
+
+<div class="step">
+  <h3><span class="n">3</span>New Audit</h3>
+  <p class="where">SQLPRD01 · SSMS</p>
+  <span class="path">Security > Audits > New Audit</span>
+  <ul>
+    <li>الـ <bdi>Audit name</bdi> هو <bdi>PRD_Audit</bdi>.</li>
+    <li>الـ <bdi>Queue delay</bdi> كم millisecond قبل ما ينكتب الـ record. الـ 1000 (الـ default) ما حدا بيستنى. الـ 0 يعني كل query عليها audit بتستنى الـ disk.</li>
+    <li>الـ <bdi>On Audit Log Failure</bdi> لو الـ SQL Server ما قدر يكتب. الـ <bdi>Continue</bdi> السيرفر بيكمل والـ records الجديدة بتضيع، وهاد اللي بنختاره. الـ <bdi>Fail operation</bdi> العمليات اللي عليها audit بتفشل. الـ <bdi>Shut down server</bdi> بيطفي الـ instance، بس لو الـ compliance بتطلبه.</li>
+    <li>الـ <bdi>Audit destination</bdi> بنختار <bdi>File</bdi>، بينقرأ بـ query. الـ <bdi>Security log</bdi> بده إعدادات بالـ Windows، والـ <bdi>Application log</bdi> أي حدا بيقدر يكتب فيه.</li>
+    <li>الـ <bdi>Path</bdi> هو <bdi>C:\Audit</bdi>.</li>
+  </ul>
+  <figure><img src="img/audit1.png" alt="Create Audit PRD_Audit"></figure>
+</div>
+
+<div class="step">
+  <h3><span class="n">4</span>حجم الـ files</h3>
+  <p class="where">SQLPRD01 · SSMS · نفس الـ Create Audit</p>
+  <ul>
+    <li>الـ <bdi>Maximum rollover files</bdi> عشرة: لما يكملوا، بينمسح أقدم file والـ audit بيكمل، وهاد اللي بنختاره. مع الـ <bdi>Maximum files</bdi>، لما يوصل للعدد الـ actions اللي عليها audit بتفشل.</li>
+    <li>الـ <bdi>Maximum file size</bdi> هو <bdi>100 MB</bdi>. يعني الـ audit ما بياخد أكتر من حوالي <bdi>1 GB</bdi>.</li>
+    <li>الـ <bdi>Reserve disk space</bdi> فاضي. لو علّمته بيحجز الـ <bdi>100 MB</bdi> لكل file أول ما ينفتح.</li>
+  </ul>
+  <p>و OK.</p>
+  <figure><img src="img/audit2.png" alt="Maximum rollover files 10, 100 MB"></figure>
+  <p class="quiet">الخطوتين كـ query:</p>
+  <div class="cmd"><pre>USE master;
+CREATE SERVER AUDIT PRD_Audit
+TO FILE (FILEPATH = N'C:\Audit', MAXSIZE = 100 MB,
+         MAX_ROLLOVER_FILES = 10, RESERVE_DISK_SPACE = OFF)
+WITH (QUEUE_DELAY = 1000, ON_FAILURE = CONTINUE);</pre></div>
+</div>
+
+<div class="step">
+  <h3><span class="n">5</span>Enable للـ audit</h3>
+  <p class="where">SQLPRD01 · SSMS</p>
+  <p>الـ audit بينعمل disabled، فلازم تشغله:</p>
+  <span class="path">Security > Audits > PRD_Audit > Enable Audit</span>
+  <p class="quiet">نفس الإشي كـ query:</p>
+  <div class="cmd"><pre>ALTER SERVER AUDIT PRD_Audit WITH (STATE = ON);</pre></div>
+</div>
+
+<h2>2. SQLPRD01: شو بدنا نراقب</h2>
+
+<div class="step">
+  <h3><span class="n">6</span>Server Audit Specification</h3>
+  <p class="where">SQLPRD01 · SSMS</p>
+  <span class="path">Security > Server Audit Specifications > New Server Audit Specification</span>
+  <p>الـ Name هو Instance_Audit، والـ Audit هو PRD_Audit. وبالـ actions:</p>
+  <ul>
+    <li><code>AUDIT_CHANGE_GROUP</code> حدا غيّر الـ audit نفسه.</li>
+    <li><code>FAILED_LOGIN_GROUP</code> حدا حاول يعمل login وفشل.</li>
+  </ul>
+  <p>OK، وبعدين right click عليه و Enable Server Audit Specification.</p>
+  <figure><img src="img/srvspec.png" alt="Instance_Audit"></figure>
+  <p class="quiet">نفس الإشي كـ query:</p>
+  <div class="cmd"><pre>USE master;
+CREATE SERVER AUDIT SPECIFICATION Instance_Audit
+FOR SERVER AUDIT PRD_Audit
+    ADD (AUDIT_CHANGE_GROUP),
+    ADD (FAILED_LOGIN_GROUP)
+WITH (STATE = ON);</pre></div>
+</div>
+
+<div class="step">
+  <h3><span class="n">7</span>Database Audit Specification على CoreDB</h3>
+  <p class="where">SQLPRD01 · SSMS</p>
+  <span class="path">CoreDB > Security > Database Audit Specifications > New Database Audit Specification</span>
+  <p>الـ Name هو CoreDB_Audit، والـ Audit هو PRD_Audit. وبالـ actions: SELECT و UPDATE على dbo.Customers لـ public، و AUDIT_CHANGE_GROUP.</p>
+  <ul>
+    <li>الـ <bdi>Object Class</bdi> فيه <bdi>OBJECT</bdi> يعني table وحدة، وهاد اللي بنختاره. الـ <bdi>SCHEMA</bdi> كل الـ tables بالـ schema، والـ <bdi>DATABASE</bdi> كل الـ database.</li>
+    <li>الـ <bdi>public</bdi> يعني كل الـ users بالـ database. أو اختار user أو database role معين.</li>
+    <li>اعمل audit بس للي بتحتاجه. SELECT لكل الـ users على table عليها شغل كتير بيعبي الـ files بسرعة.</li>
+  </ul>
+  <p>OK، وبعدين right click عليه و Enable.</p>
+  <figure><img src="img/dbspec.png" alt="CoreDB_Audit"></figure>
+  <p class="quiet">نفس الإشي كـ query:</p>
+  <div class="cmd"><pre>USE CoreDB;
+CREATE DATABASE AUDIT SPECIFICATION CoreDB_Audit
+FOR SERVER AUDIT PRD_Audit
+    ADD (SELECT ON OBJECT::dbo.Customers BY public),
+    ADD (UPDATE ON OBJECT::dbo.Customers BY public),
+    ADD (AUDIT_CHANGE_GROUP)
+WITH (STATE = ON);</pre></div>
+</div>
+
+<h2>3. نجرب ونقرأ الـ audit</h2>
+
+<div class="step">
+  <h3><span class="n">8</span>اعمل شوية actions</h3>
+  <p class="where">SQLPRD01 · SSMS</p>
+  <p>Login فاشل: اعمل Connect على SQLPRD01 بـ SQL Server Authentication، بالـ svc_app و password غلط.</p>
+  <span class="path">Object Explorer > Connect > Database Engine</span>
+  <p>وتعديل على الـ table: غيّر أي Name، مثلاً Ahmad لـ Mohammad.</p>
+  <span class="path">CoreDB > Tables > dbo.Customers > Edit Top 200 Rows</span>
+</div>
+
+<div class="step">
+  <h3><span class="n">9</span>View Audit Logs</h3>
+  <p class="where">SQLPRD01 · SSMS</p>
+  <span class="path">Security > Audits > PRD_Audit > View Audit Logs</span>
+  <p>مع SQL Server 2022 ممكن يطلع فاضي، مع error فيه MNDO. هاد bug بالـ SSMS، والـ audit شغال. اقرأه بالـ query بالخطوة الجاية.</p>
+  <figure><img src="img/viewer.png" alt="Log File Viewer MNDO error"></figure>
+</div>
+
+<div class="step">
+  <h3><span class="n">10</span>اقرأ الـ audit بـ query</h3>
+  <p class="where">SQLPRD01 · SSMS · New Query</p>
+  <div class="cmd"><pre>SELECT event_time, action_id, succeeded, server_principal_name, object_name, statement
+FROM sys.fn_get_audit_file('C:\Audit\*', DEFAULT, DEFAULT);</pre></div>
+  <ul>
+    <li><code>'C:\Audit\*'</code> كل الـ audit files بالـ folder. الـ * لازم.</li>
+    <li><code>DEFAULT, DEFAULT</code> من أول file، ومن أول record.</li>
+    <li><code>event_time</code> بالـ UTC. الـ lab على UTC+3، فالساعة عندك 3 ساعات لقدام.</li>
+    <li><code>action_id</code> الـ LGIF يعني login فشل، و SL يعني SELECT، و UP يعني UPDATE، و AUSC يعني الـ audit اشتغل.</li>
+    <li><code>succeeded</code> الـ 1 مسموح، والـ 0 انرفض.</li>
+  </ul>
+  <p>الـ UPDATE من الـ Edit Top 200 Rows بيطلع SL و UP، لأنه الـ WHERE بيحتاج SELECT كمان.</p>
+  <figure><img src="img/grid.png" alt="sys.fn_get_audit_file result"></figure>
+</div>
+
+<h2>4. Always On: الـ audit على SQLPRD02</h2>
+
+<div class="step">
+  <h3><span class="n">11</span>شو إجا على الـ secondary؟</h3>
+  <p class="where">SQLPRD02 · SSMS</p>
+  <p>الـ CoreDB_Audit موجود على SQLPRD02، لأنه جوا CoreDB وإجا مع الـ AG. بس الـ PRD_Audit والـ Instance_Audit مش موجودين، لأنهم على مستوى الـ instance.</p>
+  <p>والـ CoreDB_Audit بيدور على الـ audit بالـ GUID، مش بالاسم. بدون audit بنفس الـ GUID على SQLPRD02، ولا إشي بينكتب هناك بعد الـ failover.</p>
+  <figure><img src="img/secondary.png" alt="CoreDB_Audit on SQLPRD02"></figure>
+</div>
+
+<div class="step">
+  <h3><span class="n">12</span>نفس الـ audit بنفس الـ GUID</h3>
+  <p class="where">SQLPRD01 · SSMS، وبعدين SQLPRD02</p>
+  <p>على SQLPRD02 اعمل نفس الـ folder والـ permission <span class="nw">(خطوة 1 و 2)</span>. وعلى SQLPRD01:</p>
+  <span class="path">Security > Audits > PRD_Audit > Script Audit as > CREATE To > New Query Editor Window</span>
+  <p>انسخ الـ script وشغله بـ New Query على SQLPRD02. الـ AUDIT_GUID هو المهم، خليه زي ما هو. الـ GUID تبعك غير اللي بالصورة.</p>
+  <figure><img src="img/script.png" alt="Script Audit as CREATE with AUDIT_GUID"></figure>
+</div>
+
+<div class="step">
+  <h3><span class="n">13</span>والـ Instance_Audit كمان</h3>
+  <p class="where">SQLPRD01 · SSMS، وبعدين SQLPRD02</p>
+  <span class="path">Security > Server Audit Specifications > Instance_Audit > Script Server Audit Specification as > CREATE To > New Query Editor Window</span>
+  <p>وشغله على SQLPRD02. هاد بيلاقي الـ audit بالاسم، فخلي الاسم PRD_Audit نفسه.</p>
+  <figure class="small"><img src="img/specscript.png" alt="Instance_Audit script"></figure>
+  <p>اعمل Refresh على SQLPRD02، ولازم تلاقي الـ 3:</p>
+  <figure><img src="img/final.png" alt="SQLPRD02: CoreDB_Audit, PRD_Audit, Instance_Audit"></figure>
+  <p class="quiet">وتأكد إنه الـ GUID نفسه، على الـ 2 nodes:</p>
+  <div class="cmd"><pre>SELECT name, audit_guid FROM sys.server_audits;</pre></div>
+</div>
+
+<div class="end">
+  <p><b>بالـ production</b></p>
+  <ul>
+    <li>بعد الـ failover كل node بتكتب بالـ files تبعتها. لما تراجع، اقرأ الـ 2 nodes.</li>
+    <li>حط الـ audit files على disk غير الـ data، وانقلها لمكان مركزي.</li>
+    <li>اعمل audit بس للي بتحتاجه، وراقب حجم الـ files.</li>
+    <li>حوّل الـ event_time من الـ UTC لوقتك قبل ما تحكم إمتى صار الإشي.</li>
+  </ul>
+</div>
+
+<footer>عندك سؤال؟ اكتبه بالتعليقات تحت <a href="https://youtu.be/uAHAA9OwcPo">الفيديو</a>. DBA بالعربي</footer>
+</main>
+
+<script>
+  document.querySelectorAll('.cmd').forEach(function (box) {
+    var b = document.createElement('button'); b.className = 'copy'; b.textContent = 'نسخ';
+    b.onclick = function () {
+      navigator.clipboard.writeText(box.querySelector('pre').innerText).then(function () {
+        b.textContent = 'تم'; setTimeout(function () { b.textContent = 'نسخ'; }, 1400);
+      });
+    };
+    box.appendChild(b);
+  });
+</script>
+</body>
+</html>

@@ -13,3 +13,4 @@ Site: https://dbabilarabi.github.io/
 | S01E03 Always On DR replica and DR drill | https://dbabilarabi.github.io/s01e03/ |
 | S01E04 Transaction log growth and shrink | https://dbabilarabi.github.io/s01e04/ |
 | S01E05 TDE encryption on an Always On AG | https://dbabilarabi.github.io/s01e05/ |
+| S01E06 SQL Server Audit on an Always On AG | https://dbabilarabi.github.io/s01e06/ |
