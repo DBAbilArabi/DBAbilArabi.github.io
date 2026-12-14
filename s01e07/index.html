@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL Server Dynamic Data Masking، خطوة بخطوة | DBA بالعربي</title>
+<meta name="description" content="الدليل المكتوب لفيديو الـ Dynamic Data Masking على SQL Server 2022: الـ 5 functions، الـ ADD MASKED، مين بيشوف الـ data الحقيقية، الـ GRANT UNMASK على column وحدة، والـ limitation تبع الـ WHERE.">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  /* Calm style (owner 2026-11-30: the old guides were too colorful, too detailed, too busy; longer is fine).
+     Two colors (ink + grey), yellow only as the thin line under a part title. No chips inside sentences,
+     no dark boxes, no callout boxes. The why is in the video: one or two short lines per step. */
+  :root { --ink: #1F2630; --grey: #6B7480; --line: #E6E8EC; --code: #F5F6F8; --accent: #F7CE46; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Cairo, 'Segoe UI', Tahoma, sans-serif; color: var(--ink); font-size: 18px; line-height: 1.9; background: #fff; }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 24px 60px; }
+  header img { height: 44px; }
+  h1 { font-size: 30px; line-height: 1.4; margin: 14px 0 4px; font-weight: 800; }
+  .lead { color: var(--grey); margin: 0 0 6px; }
+  .links a { color: var(--ink); font-weight: 600; margin-left: 20px; }
+  .lab { color: var(--grey); font-size: 16px; margin: 22px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
+  .lab p { margin: 2px 0; }
+  h2 { font-size: 21px; font-weight: 800; margin: 56px 0 0; padding-bottom: 6px; border-bottom: 3px solid var(--accent); display: inline-block; }
+  .step { margin: 34px 0 0; }
+  h3 { font-size: 20px; font-weight: 800; margin: 0; }
+  h3 .n { color: var(--grey); font-weight: 600; display: inline-block; unicode-bidi: isolate; margin-inline-end: 10px; }
+  .where { color: var(--grey); font-size: 15px; margin: 0 0 6px; }
+  .step p { margin: 4px 0 8px; }
+  code { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 15px; direction: ltr; unicode-bidi: isolate; }
+  .path { display: block; direction: ltr; text-align: left; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 14.5px; color: var(--grey); margin: 4px 0 8px; }
+  .cmd { position: relative; margin: 8px 0; }
+  pre { font-family: 'JetBrains Mono', Consolas, monospace; direction: ltr; text-align: left; background: var(--code); color: var(--ink);
+        border-radius: 6px; padding: 12px 64px 12px 16px; font-size: 15px; line-height: 1.6; margin: 0; white-space: pre-wrap; word-break: break-word; }
+  .copy { position: absolute; top: 8px; right: 8px; font-family: Cairo, sans-serif; font-size: 13px; border: 1px solid var(--line); border-radius: 4px;
+          padding: 0 10px; background: #fff; color: var(--grey); cursor: pointer; }
+  ul { margin: 4px 0 8px; padding-right: 20px; }
+  li { margin: 3px 0; }
+  figure { margin: 12px 0 0; }
+  figure img { display: block; max-width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+  figure.small img { max-width: 480px; }
+  .quiet { color: var(--grey); }
+  .end { margin: 56px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
+  .end ul { color: var(--ink); }
+  footer { margin-top: 36px; color: var(--grey); font-size: 15px; }
+  a { color: var(--ink); }
+  @media (max-width: 700px) {
+    body { font-size: 17px; } main { padding: 22px 16px 40px; } h1 { font-size: 25px; } figure.small img { max-width: 100%; }
+    code { overflow-wrap: anywhere; }
+  }
+  @page { size: A4; margin: 16mm 0; }
+  @media print {
+    main { max-width: none; padding: 0 18mm; } body { font-size: 15px; line-height: 1.8; }
+    pre { font-size: 13px; padding: 10px 14px; } .copy, .links, footer { display: none; }
+    figure img { max-height: 240px; } figure.small img { max-width: 360px; }
+    h2, h3, .where { break-after: avoid; } figure, .cmd, li { break-inside: avoid; }
+    p:has(+ .cmd) { break-after: avoid; } h2 { margin-top: 36px; }
+    .step { break-inside: avoid; } h2 + .step { break-before: avoid; }
+    .end { break-inside: avoid; }   /* the production notes stay together */   /* a step stays on one page with its picture (owner: longer is fine) */
+  }
+  .nw { white-space: nowrap; }
+  @media print { .step.flow { break-inside: auto; } }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <img src="logo.png" alt="DBA بالعربي">
+  <h1>SQL Server Dynamic Data Masking، خطوة بخطوة</h1>
+  <p class="lead">نفس الـ data، الـ sa بيشوفها زي ما هي، والـ svc_app بيشوفها masked.</p>
+  <p class="links"><a href="https://youtu.be/J1TWAFVUg8k">▶ الفيديو</a><a href="S01E07_guide.pdf" download>⬇ PDF</a></p>
+</header>
+
+<div class="lab">
+  <p>الـ lab: الـ database CoreDB على الـ AG PRDAG (SQLPRD01 و SQLPRD02)، والـ table dbo.Customers.</p>
+  <p>الـ svc_app عنده db_datareader بس. ما في GUI للـ masking، كله New Query على SQLPRD01.</p>
+</div>
+
+<div class="step">
+  <h3><span class="n">1</span>الـ data الحقيقية</h3>
+  <p class="where">SQLPRD01 · SSMS</p>
+  <div class="cmd"><pre>USE CoreDB;
+SELECT * FROM dbo.Customers;</pre></div>
+  <figure><img src="img/real.png" alt="sa: الـ data الحقيقية"></figure>
+</div>
+
+<div class="step">
+  <h3><span class="n">2</span>الـ 5 functions</h3>
+  <p class="where">شو بيرجع كل واحد، وعلى أي column حطيناه</p>
+  <ul>
+    <li><code>email()</code> أول حرف بس: mXXX@XXXX.com. على الـ Email.</li>
+    <li><code>partial(0,"XXXX-XXXX-XXXX-",4)</code> آخر 4 أرقام بس. على الـ CardNumber.</li>
+    <li><code>default()</code> كله مخفي: النص xxxx، الرقم 0. على الـ Phone.</li>
+    <li><code>random(1, 100)</code> رقم random كل مرة. على الـ Balance.</li>
+    <li><code>datetime("Y")</code> بيخفي السنة (SQL Server 2022). على الـ BirthDate.</li>
+  </ul>
+</div>
+
+<div class="step flow">
+  <h3><span class="n">3</span>ADD MASKED</h3>
+  <p class="where">SQLPRD01 · SSMS</p>
+  <div class="cmd"><pre>ALTER TABLE dbo.Customers ALTER COLUMN Email
+    ADD MASKED WITH (FUNCTION = 'email()');
+ALTER TABLE dbo.Customers ALTER COLUMN CardNumber
+    ADD MASKED WITH (FUNCTION = 'partial(0,"XXXX-XXXX-XXXX-",4)');
+ALTER TABLE dbo.Customers ALTER COLUMN Phone
+    ADD MASKED WITH (FUNCTION = 'default()');
+ALTER TABLE dbo.Customers ALTER COLUMN Balance
+    ADD MASKED WITH (FUNCTION = 'random(1, 100)');
+ALTER TABLE dbo.Customers ALTER COLUMN BirthDate
+    ADD MASKED WITH (FUNCTION = 'datetime("Y")');</pre></div>
+  <p>الـ data نفسها ما بتتغير. الـ sa (sysadmin) لسا بيشوفها حقيقية.</p>
+</div>
+
+<div class="step">
+  <h3><span class="n">4</span>نفس الـ SELECT بصلاحيات الـ svc_app</h3>
+  <p class="where">SQLPRD01 · SSMS</p>
+  <div class="cmd"><pre>EXECUTE AS USER = 'svc_app';
+SELECT * FROM dbo.Customers;
+REVERT;</pre></div>
+  <p>الـ EXECUTE AS بيشغل الـ SELECT كأنك svc_app، والـ REVERT بيرجعك لـ sa.</p>
+  <figure><img src="img/masked.png" alt="svc_app: الـ data masked"></figure>
+</div>
+
+<div class="step">
+  <h3><span class="n">5</span>UNMASK على الـ Email بس</h3>
+  <p class="where">SQLPRD01 · SSMS</p>
+  <div class="cmd"><pre>GRANT UNMASK ON dbo.Customers(Email) TO svc_app;</pre></div>
+  <p>شغّل الـ SELECT تبعت خطوة 4: الـ Email واضح، والباقي masked. بتقدر كمان تعطيه على table أو schema أو database.</p>
+  <figure><img src="img/unmask.png" alt="svc_app: الـ Email واضح"></figure>
+</div>
+
+<div class="step">
+  <h3><span class="n">6</span>الـ limitation: الـ WHERE</h3>
+  <p class="where">SQLPRD01 · SSMS</p>
+  <div class="cmd"><pre>EXECUTE AS USER = 'svc_app';
+SELECT Id, Name, Balance FROM dbo.Customers
+WHERE Balance > 10000;
+REVERT;</pre></div>
+  <p>الـ Balance بيبين random، بس الـ WHERE بيقارن بالقيمة الحقيقية. فعرفنا إنه Omar عنده فوق الـ 10000.</p>
+  <figure><img src="img/where.png" alt="WHERE Balance > 10000: Omar"></figure>
+</div>
+
+<div class="step">
+  <h3><span class="n">7</span>DROP MASKED</h3>
+  <p class="where">SQLPRD01 · SSMS</p>
+  <div class="cmd"><pre>ALTER TABLE dbo.Customers ALTER COLUMN Email DROP MASKED;
+ALTER TABLE dbo.Customers ALTER COLUMN CardNumber DROP MASKED;</pre></div>
+  <figure><img src="img/drop.png" alt="svc_app بعد الـ DROP MASKED"></figure>
+</div>
+
+<div class="step">
+  <h3><span class="n">8</span>SQLPRD02: ولا إشي</h3>
+  <p class="where">SQLPRD02 · SSMS</p>
+  <p>الـ masks جوا الـ CoreDB، فالـ Always On بينقلهم لحاله. للتأكد:</p>
+  <div class="cmd"><pre>SELECT OBJECT_NAME(object_id) AS table_name, name, masking_function
+FROM CoreDB.sys.masked_columns;</pre></div>
+</div>
+
+<div class="end">
+  <p><b>بالـ production</b></p>
+  <ul>
+    <li>الـ masking مش encryption. الـ backups فيها القيم الحقيقية.</li>
+    <li>الـ masking مش بديل عن الـ permissions، بسبب الـ WHERE.</li>
+    <li>اعطي الـ UNMASK على أصغر level بيكفي.</li>
+  </ul>
+</div>
+
+<footer>عندك سؤال؟ اكتبه بالتعليقات تحت <a href="https://youtu.be/J1TWAFVUg8k">الفيديو</a>. DBA بالعربي</footer>
+</main>
+
+<script>
+  document.querySelectorAll('.cmd').forEach(function (box) {
+    var b = document.createElement('button'); b.className = 'copy'; b.textContent = 'نسخ';
+    b.onclick = function () {
+      navigator.clipboard.writeText(box.querySelector('pre').innerText).then(function () {
+        b.textContent = 'تم'; setTimeout(function () { b.textContent = 'نسخ'; }, 1400);
+      });
+    };
+    box.appendChild(b);
+  });
+</script>
+</body>
+</html>
