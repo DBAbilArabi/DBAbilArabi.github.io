@@ -15,3 +15,4 @@ Site: https://dbabilarabi.github.io/
 | S01E05 TDE encryption on an Always On AG | https://dbabilarabi.github.io/s01e05/ |
 | S01E06 SQL Server Audit on an Always On AG | https://dbabilarabi.github.io/s01e06/ |
 | S01E07 SQL Server Dynamic Data Masking | https://dbabilarabi.github.io/s01e07/ |
+| S01E08 SQL Server Point-in-Time Restore | https://dbabilarabi.github.io/s01e08/ |

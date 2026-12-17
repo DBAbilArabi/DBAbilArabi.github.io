@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL Server Point-in-Time Restore، خطوة بخطوة | DBA بالعربي</title>
+<meta name="description" content="الدليل المكتوب لفيديو الـ Point-in-Time Restore على SQL Server 2022: DELETE بدون WHERE، الـ fn_dblog، الـ log backup، restore لنسخة جديدة بالـ Timeline، وترجيع الـ rows بالـ Export Data wizard.">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  /* Calm style (owner 2026-11-30: the old guides were too colorful, too detailed, too busy; longer is fine).
+     Two colors (ink + grey), yellow only as the thin line under a part title. No chips inside sentences,
+     no dark boxes, no callout boxes. The why is in the video: one or two short lines per step. */
+  :root { --ink: #1F2630; --grey: #6B7480; --line: #E6E8EC; --code: #F5F6F8; --accent: #F7CE46; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Cairo, 'Segoe UI', Tahoma, sans-serif; color: var(--ink); font-size: 18px; line-height: 1.9; background: #fff; }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 24px 60px; }
+  header img { height: 44px; }
+  h1 { font-size: 30px; line-height: 1.4; margin: 14px 0 4px; font-weight: 800; }
+  .lead { color: var(--grey); margin: 0 0 6px; }
+  .links a { color: var(--ink); font-weight: 600; margin-left: 20px; }
+  .lab { color: var(--grey); font-size: 16px; margin: 22px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
+  .lab p { margin: 2px 0; }
+  h2 { font-size: 21px; font-weight: 800; margin: 56px 0 0; padding-bottom: 6px; border-bottom: 3px solid var(--accent); display: inline-block; }
+  .step { margin: 34px 0 0; }
+  h3 { font-size: 20px; font-weight: 800; margin: 0; }
+  h3 .n { color: var(--grey); font-weight: 600; display: inline-block; unicode-bidi: isolate; margin-inline-end: 10px; }
+  .where { color: var(--grey); font-size: 15px; margin: 0 0 6px; }
+  .step p { margin: 4px 0 8px; }
+  code { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 15px; direction: ltr; unicode-bidi: isolate; }
+  .path { display: block; direction: ltr; text-align: left; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 14.5px; color: var(--grey); margin: 4px 0 8px; }
+  .cmd { position: relative; margin: 8px 0; }
+  pre { font-family: 'JetBrains Mono', Consolas, monospace; direction: ltr; text-align: left; background: var(--code); color: var(--ink);
+        border-radius: 6px; padding: 12px 64px 12px 16px; font-size: 15px; line-height: 1.6; margin: 0; white-space: pre-wrap; word-break: break-word; }
+  .copy { position: absolute; top: 8px; right: 8px; font-family: Cairo, sans-serif; font-size: 13px; border: 1px solid var(--line); border-radius: 4px;
+          padding: 0 10px; background: #fff; color: var(--grey); cursor: pointer; }
+  ul { margin: 4px 0 8px; padding-right: 20px; }
+  li { margin: 3px 0; }
+  figure { margin: 12px 0 0; }
+  figure img { display: block; max-width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+  figure.small img { max-width: 480px; }
+  .quiet { color: var(--grey); }
+  .end { margin: 56px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
+  .end ul { color: var(--ink); }
+  footer { margin-top: 36px; color: var(--grey); font-size: 15px; }
+  a { color: var(--ink); }
+  @media (max-width: 700px) {
+    body { font-size: 17px; } main { padding: 22px 16px 40px; } h1 { font-size: 25px; } figure.small img { max-width: 100%; }
+    code { overflow-wrap: anywhere; }
+  }
+  @page { size: A4; margin: 16mm 0; }
+  @media print {
+    main { max-width: none; padding: 0 18mm; } body { font-size: 15px; line-height: 1.8; }
+    pre { font-size: 13px; padding: 10px 14px; } .copy, .links, footer { display: none; }
+    figure img { max-height: 240px; } figure.small img { max-width: 360px; }
+    h2, h3, .where { break-after: avoid; } figure, .cmd, li { break-inside: avoid; }
+    p:has(+ .cmd) { break-after: avoid; } h2 { margin-top: 36px; }
+    .step { break-inside: avoid; } h2 + .step { break-before: avoid; }
+    .end { break-inside: avoid; }   /* the production notes stay together */   /* a step stays on one page with its picture (owner: longer is fine) */
+  }
+  .nw { white-space: nowrap; }
+  @media print { .step.flow { break-inside: auto; } }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <img src="logo.png" alt="DBA بالعربي">
+  <h1>SQL Server Point-in-Time Restore، خطوة بخطوة</h1>
+  <p class="lead">حذفنا الـ Orders بالغلط. بنرجّعهم للثانية قبل الـ DELETE، والـ CoreDB online طول الوقت.</p>
+  <p class="links"><a href="https://youtu.be/kxL0SXSfxVg">▶ الفيديو</a><a href="S01E08_guide.pdf" download>⬇ PDF</a></p>
+</header>
+
+<div class="lab">
+  <p>الـ lab: الـ CoreDB على الـ AG PRDAG (SQLPRD01 primary و SQLPRD02). عندنا full و log backups بـ <bdi>D:\Backup</bdi>.</p>
+</div>
+
+<div class="step">
+  <h3><span class="n">1</span>الغلطة</h3>
+  <p class="where">SQLPRD01 · SSMS · New Query</p>
+  <div class="cmd"><pre>SELECT COUNT(*) AS orders FROM CoreDB.dbo.Orders;</pre></div>
+  <p>كانوا 20005. بعدين انعمل <bdi>DELETE FROM dbo.Orders</bdi> بدون WHERE، فانمسحوا كلهم.</p>
+  <figure class="small"><img src="img/rows.png" alt="(20005 rows affected)"></figure>
+</div>
+
+<div class="step">
+  <h3><span class="n">2</span>متى صار الـ DELETE ومين عمله</h3>
+  <p class="where">SQLPRD01 · SSMS</p>
+  <div class="cmd"><pre>USE CoreDB;
+SELECT [Begin Time], [Transaction Name], SUSER_SNAME([Transaction SID]) AS who
+FROM fn_dblog(NULL, NULL)
+WHERE [Transaction Name] = N'DELETE';</pre></div>
+  <p>الـ DELETE بلّش 00:52:20.317. شغّله قبل الـ log backup.</p>
+  <figure class="small"><img src="img/fndblog.png" alt="00:52:20.317 DELETE sa"></figure>
+</div>
+
+<div class="step">
+  <h3><span class="n">3</span>Log backup</h3>
+  <p class="where">SQLPRD01 · SSMS</p>
+  <span class="path">CoreDB > Tasks > Back Up</span>
+  <p><bdi>Transaction Log</bdi>، والـ <bdi>Copy-only</bdi> مش معلّم، والـ file <bdi>D:\Backup\CoreDB_log2.trn</bdi>.</p>
+  <figure class="small"><img src="img/logbak.png" alt="Transaction Log, D:\Backup\CoreDB_log2.trn"></figure>
+</div>
+
+<div class="step">
+  <h3><span class="n">4</span>Restore لـ database جديدة</h3>
+  <p class="where">SQLPRD01 · SSMS</p>
+  <span class="path">CoreDB > Tasks > Restore > Database</span>
+  <p>الـ Source: <bdi>Database</bdi> CoreDB. الـ Destination: <bdi>CoreDB_Restore</bdi>، مش فوق الأصلية.</p>
+  <figure class="small"><img src="img/general.png" alt="CoreDB to CoreDB_Restore"></figure>
+</div>
+
+<div class="step">
+  <h3><span class="n">5</span>الـ Timeline</h3>
+  <p class="where">Restore Database · General · Timeline</p>
+  <p><bdi>Specific date and time</bdi>: <bdi>12/7/2026 12:52:20 AM</bdi>، يعني قبل الـ 00:52:20.317 تبع الـ DELETE.</p>
+  <figure class="small"><img src="img/timeline.png" alt="Specific date and time 12:52:20 AM"></figure>
+</div>
+
+<div class="step">
+  <h3><span class="n">6</span>الـ Options، و OK</h3>
+  <p class="where">Restore Database · Options</p>
+  <p>خلي <bdi>RESTORE WITH RECOVERY</bdi>، وشيل العلامة عن <bdi>Take tail-log backup before restore</bdi>: إحنا بنعمل نسخة جديدة، مش فوق الـ CoreDB.</p>
+  <figure><img src="img/options.png" alt="RESTORE WITH RECOVERY, tail-log unticked"></figure>
+  <div class="cmd"><pre>SELECT COUNT(*) AS orders FROM CoreDB_Restore.dbo.Orders;</pre></div>
+  <p>بالنسخة 20005.</p>
+</div>
+
+<div class="step">
+  <h3><span class="n">7</span>Export Data: الـ Orders بس</h3>
+  <p class="where">SQLPRD01 · SSMS</p>
+  <span class="path">CoreDB_Restore > Tasks > Export Data</span>
+  <p>الـ Source: CoreDB_Restore. الـ Destination: CoreDB. الـ 2 على SQLPRD01، بـ <bdi>Windows Authentication</bdi>.</p>
+  <p>علّم على <bdi>[dbo].[Orders]</bdi> بس.</p>
+  <figure class="small"><img src="img/tables.png" alt="[dbo].[Orders] only"></figure>
+</div>
+
+<div class="step">
+  <h3><span class="n">8</span>Edit Mappings</h3>
+  <p class="where">Export Data wizard · Edit Mappings</p>
+  <p><bdi>Append rows</bdi> بيضيفهم فوق الـ orders الجديدة، و <bdi>Enable identity insert</bdi> بيحافظ على نفس الـ Id.</p>
+  <figure class="small"><img src="img/mappings.png" alt="Append rows, Enable identity insert"></figure>
+</div>
+
+<div class="step">
+  <h3><span class="n">9</span>Finish</h3>
+  <p class="where">Export Data wizard</p>
+  <figure><img src="img/success.png" alt="20005 rows transferred"></figure>
+</div>
+
+<div class="step">
+  <h3><span class="n">10</span>رجعوا، حتى على SQLPRD02</h3>
+  <p class="where">SQLPRD01 + SQLPRD02 · SSMS</p>
+  <div class="cmd"><pre>SELECT COUNT(*) AS orders FROM CoreDB.dbo.Orders;</pre></div>
+  <figure class="small"><img src="img/prd02.png" alt="SQLPRD02: 20005"></figure>
+  <p>بالآخر احذف الـ CoreDB_Restore:</p>
+  <span class="path">CoreDB_Restore > Delete</span>
+</div>
+
+<div class="end">
+  <p><b>بالـ production</b></p>
+  <ul>
+    <li>الـ AG مش backup: الـ DELETE كمان بينتقل للـ secondary.</li>
+    <li>الـ CoreDB عليها TDE. على server تاني لازم ترجّع الـ certificate أول.</li>
+    <li>جرّب الـ restore كل فترة.</li>
+  </ul>
+</div>
+
+<footer>عندك سؤال؟ اكتبه بالتعليقات تحت <a href="https://youtu.be/kxL0SXSfxVg">الفيديو</a>. DBA بالعربي</footer>
+</main>
+
+<script>
+  document.querySelectorAll('.cmd').forEach(function (box) {
+    var b = document.createElement('button'); b.className = 'copy'; b.textContent = 'نسخ';
+    b.onclick = function () {
+      navigator.clipboard.writeText(box.querySelector('pre').innerText).then(function () {
+        b.textContent = 'تم'; setTimeout(function () { b.textContent = 'نسخ'; }, 1400);
+      });
+    };
+    box.appendChild(b);
+  });
+</script>
+</body>
+</html>
