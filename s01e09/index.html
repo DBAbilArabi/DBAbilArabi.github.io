@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL Server Blocking، مين حاجز الـ rows؟ | DBA بالعربي</title>
+<meta name="description" content="الدليل المكتوب لفيديو الـ Blocking على SQL Server 2022: transaction مفتوح بيوقّف الـ application، نلاقي مين حاجز الـ rows بالـ Activity Monitor، نعمله Kill، ونجهّز Blocked Process Threshold و Extended Events.">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  /* Calm style (owner 2026-11-30: the old guides were too colorful, too detailed, too busy; longer is fine).
+     Two colors (ink + grey), yellow only as the thin line under a part title. No chips inside sentences,
+     no dark boxes, no callout boxes. The why is in the video: one or two short lines per step. */
+  :root { --ink: #1F2630; --grey: #6B7480; --line: #E6E8EC; --code: #F5F6F8; --accent: #F7CE46; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Cairo, 'Segoe UI', Tahoma, sans-serif; color: var(--ink); font-size: 18px; line-height: 1.9; background: #fff; }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 24px 60px; }
+  header img { height: 44px; }
+  h1 { font-size: 30px; line-height: 1.4; margin: 14px 0 4px; font-weight: 800; }
+  .lead { color: var(--grey); margin: 0 0 6px; }
+  .links a { color: var(--ink); font-weight: 600; margin-left: 20px; }
+  .lab { color: var(--grey); font-size: 16px; margin: 22px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
+  .lab p { margin: 2px 0; }
+  h2 { font-size: 21px; font-weight: 800; margin: 56px 0 0; padding-bottom: 6px; border-bottom: 3px solid var(--accent); display: inline-block; }
+  .step { margin: 34px 0 0; }
+  h3 { font-size: 20px; font-weight: 800; margin: 0; }
+  h3 .n { color: var(--grey); font-weight: 600; display: inline-block; unicode-bidi: isolate; margin-inline-end: 10px; }
+  .where { color: var(--grey); font-size: 15px; margin: 0 0 6px; }
+  .step p { margin: 4px 0 8px; }
+  code { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 15px; direction: ltr; unicode-bidi: isolate; }
+  .path { display: block; direction: ltr; text-align: left; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 14.5px; color: var(--grey); margin: 4px 0 8px; }
+  .cmd { position: relative; margin: 8px 0; }
+  pre { font-family: 'JetBrains Mono', Consolas, monospace; direction: ltr; text-align: left; background: var(--code); color: var(--ink);
+        border-radius: 6px; padding: 12px 64px 12px 16px; font-size: 15px; line-height: 1.6; margin: 0; white-space: pre-wrap; word-break: break-word; }
+  .copy { position: absolute; top: 8px; right: 8px; font-family: Cairo, sans-serif; font-size: 13px; border: 1px solid var(--line); border-radius: 4px;
+          padding: 0 10px; background: #fff; color: var(--grey); cursor: pointer; }
+  ul { margin: 4px 0 8px; padding-right: 20px; }
+  li { margin: 3px 0; }
+  figure { margin: 12px 0 0; }
+  figure img { display: block; max-width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+  figure.small img { max-width: 480px; }
+  .quiet { color: var(--grey); }
+  .end { margin: 56px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
+  .end ul { color: var(--ink); }
+  footer { margin-top: 36px; color: var(--grey); font-size: 15px; }
+  a { color: var(--ink); }
+  @media (max-width: 700px) {
+    body { font-size: 17px; } main { padding: 22px 16px 40px; } h1 { font-size: 25px; } figure.small img { max-width: 100%; }
+    code { overflow-wrap: anywhere; }
+  }
+  @page { size: A4; margin: 16mm 0; }
+  @media print {
+    main { max-width: none; padding: 0 18mm; } body { font-size: 15px; line-height: 1.8; }
+    pre { font-size: 13px; padding: 10px 14px; } .copy, .links, footer { display: none; }
+    figure img { max-height: 240px; } figure.small img { max-width: 360px; }
+    h2, h3, .where { break-after: avoid; } figure, .cmd, li { break-inside: avoid; }
+    p:has(+ .cmd) { break-after: avoid; } h2 { margin-top: 36px; }
+    .step { break-inside: avoid; } h2 + .step { break-before: avoid; }
+    .end { break-inside: avoid; }   /* the production notes stay together */   /* a step stays on one page with its picture (owner: longer is fine) */
+  }
+  .nw { white-space: nowrap; }
+  @media print { .step { break-inside: auto !important; } .keep { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <img src="logo.png" alt="DBA بالعربي">
+  <h1>SQL Server Blocking، مين حاجز الـ rows؟</h1>
+  <p class="lead">الـ application وقف وعمل timeout. بنلاقي مين حاجزه، بنحل المشكلة، وبنجهّز الـ SQL Server يسجّل أي block بالمستقبل.</p>
+  <p class="links"><a href="https://youtu.be/05urP81EMqo">▶ الفيديو</a><a href="S01E09_guide.pdf" download>⬇ PDF</a></p>
+</header>
+
+<div class="lab">
+  <p>الـ lab: الـ CoreDB على الـ AG PRDAG (SQLPRD01 primary و SQLPRD02). في application اسمه OrderApp بيسجّل order كل ثانية بالـ login svc_app.</p>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">1</span>Transaction مفتوح</h3>
+  <p class="where">SQLPRD01 · SSMS · New Query</p>
+  <div class="cmd"><pre>USE CoreDB;
+BEGIN TRAN;
+UPDATE dbo.Products SET Price = Price * 1.10;</pre></div>
+  <p>انعمل الـ UPDATE على 60 row، بس ما في COMMIT. الـ rows ضلّت محجوزة، وحتى الـ SELECT على الـ Products صار يستنى.</p>
+  <p>الـ application صار يستنى، وبعد 30 ثانية طلّع timeout:</p>
+  <figure class="small"><img src="img/app.png" alt="waiting... 29 s, ERROR: The wait operation timed out"></figure></div>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">2</span>مين قاعد بيستنى؟</h3>
+  <p class="where">SQLPRD01 · SSMS · Activity Monitor</p>
+  <span class="path">SQLPRD01 > right-click > Activity Monitor > Processes</span>
+  <p>الـ session 66 (الـ SELECT تبعنا) بتستنى: الـ <bdi>Wait Type</bdi> هو <bdi>LCK_M_S</bdi>، والـ <bdi>Blocked By</bdi> هو 65.</p>
+  <figure><img src="img/am.png" alt="66, LCK_M_S, Blocked By 65"></figure></div>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">3</span>مين حاجزها؟ الـ 65</h3>
+  <p class="where">Activity Monitor · Processes</p>
+  <span class="path">65 > right-click > Details</span>
+  <p>الـ 65 هي الـ <bdi>Head Blocker</bdi>. آخر إشي شغّلته هو الـ UPDATE تبعنا.</p>
+  <figure class="small"><img src="img/details.png" alt="Session Details 65: UPDATE dbo.Products"></figure></div>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">4</span>Kill Process</h3>
+  <p class="where">Activity Monitor · Processes</p>
+  <p>أحسن حل: صاحب الـ session يعمل COMMIT أو ROLLBACK. إذا ما بتقدر توصله، اعمل KILL.</p>
+  <span class="path">65 > right-click > Kill Process</span>
+  <figure class="small"><img src="img/kill.png" alt="Kill Process"></figure></div>
+<div class="keep">  <p>الـ KILL بيعمل ROLLBACK: السعر رجع 650.00، والـ application رجع يسجّل orders.</p>
+  <figure><img src="img/back.png" alt="650.00, order 20281 saved"></figure></div>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">5</span>الـ RCSI (ما شغّلناه)</h3>
+  <p class="where">SQLPRD01 · SSMS · New Query</p>
+  <div class="cmd"><pre>SELECT name AS DatabaseName,
+       is_read_committed_snapshot_on AS RCSI_Enabled
+FROM sys.databases;</pre></div>
+<div class="keep">  <p>مع الـ RCSI، الـ SELECT بياخد النسخة القديمة من الـ tempdb وما بيستنى. بس الـ INSERT تبع الـ application بيضل يستنى، وتشغيله بيقطع كل الـ sessions على الـ database. جرّبه مع فريق الـ application أول.</p>
+  <figure class="small"><img src="img/rcsi.png" alt="RCSI_Enabled 0"></figure></div></div>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">6</span>Blocked Process Threshold</h3>
+  <p class="where">SQLPRD01 · SSMS · Server Properties</p>
+  <span class="path">SQLPRD01 > right-click > Properties > Advanced</span>
+  <p><bdi>Blocked Process Threshold</bdi> = 10. أي block أطول من 10 ثواني بيطلع عنه report.</p>
+  <figure><img src="img/threshold.png" alt="Blocked Process Threshold 10"></figure></div>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">7</span>Extended Events: session اسمها blocking</h3>
+  <p class="where">SQLPRD01 · SSMS · Object Explorer</p>
+  <span class="path">Management > Extended Events > Sessions > right-click > New Session</span>
+  <p><bdi>General</bdi>: الاسم blocking، وعلّم على أول خيارين، عشان تشتغل هلق وبعد كل restart.</p>
+  <figure><img src="img/general.png" alt="Session name blocking, both start options ticked"></figure></div>
+<div class="keep">  <p><bdi>Events</bdi>: دوّر على block، واختار <bdi>blocked_process_report</bdi>.</p>
+  <figure><img src="img/events.png" alt="blocked_process_report"></figure></div>
+<div class="keep">  <p><bdi>Data Storage</bdi>: <bdi>event_file</bdi>، والاسم blocking. بعدين OK.</p>
+  <figure><img src="img/storage.png" alt="event_file blocking"></figure></div>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">8</span>نجرب: block أطول من 10 ثواني</h3>
+  <p class="where">SQLPRD01 · SSMS · New Query</p>
+  <div class="cmd"><pre>USE CoreDB;
+BEGIN TRAN;
+UPDATE dbo.Products SET Price = Price * 1.10;</pre></div>
+  <p>استنى حوالي 20 ثانية، بعدين:</p>
+  <div class="cmd"><pre>ROLLBACK;</pre></div>
+</div>
+
+<div class="step">
+  <h3><span class="n">9</span>View Target Data</h3>
+  <p class="where">SQLPRD01 · SSMS · Object Explorer</p>
+  <span class="path">Sessions > blocking > package0.event_file > right-click > View Target Data</span>
+  <p>في report كل 10 ثواني طول ما في block. الـ duration بالـ microseconds: 13182000 يعني 13 ثانية تقريبًا.</p>
+  <figure class="small"><img src="img/target.png" alt="3 blocked_process_report events, CoreDB, duration 13182000"></figure></div>
+</div>
+
+<div class="end">
+  <p><b>بالـ production</b></p>
+  <ul>
+    <li>اعمل الخطوة 6 و 7 على SQLPRD02 كمان: هاي إعدادات للـ instance، والـ AG ما بينقلها.</li>
+    <li>خلي الـ threshold 10 ثواني أو أكثر. أقل من هيك بيعمل load وتقارير كثير.</li>
+    <li>بالـ deadlock الـ SQL Server بيختار victim، بيعمله ROLLBACK وبيرجعله error 1205، فالـ application لازم يعيد المحاولة.</li>
+    <li>لا تترك BEGIN TRAN مفتوح: اعمل COMMIT أو ROLLBACK دايمًا.</li>
+  </ul>
+</div>
+
+<footer>عندك سؤال؟ اكتبه بالتعليقات تحت <a href="https://youtu.be/05urP81EMqo">الفيديو</a>. DBA بالعربي</footer>
+</main>
+
+<script>
+  document.querySelectorAll('.cmd').forEach(function (box) {
+    var b = document.createElement('button'); b.className = 'copy'; b.textContent = 'نسخ';
+    b.onclick = function () {
+      navigator.clipboard.writeText(box.querySelector('pre').innerText).then(function () {
+        b.textContent = 'تم'; setTimeout(function () { b.textContent = 'نسخ'; }, 1400);
+      });
+    };
+    box.appendChild(b);
+  });
+</script>
+</body>
+</html>
