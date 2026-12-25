@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL Server Always On Patching، باتش خطوة بخطوة | DBA بالعربي</title>
+<meta name="description" content="الدليل المكتوب لفيديو الـ patching على SQL Server 2022 Always On: الـ update على node ورا node بدقيقتين downtime، الـ switchover، الـ Failover Mode، والـ rollback مع مشكلة الـ disk.">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  /* Calm style (owner 2026-11-30: the old guides were too colorful, too detailed, too busy; longer is fine).
+     Two colors (ink + grey), yellow only as the thin line under a part title. No chips inside sentences,
+     no dark boxes, no callout boxes. The why is in the video: one or two short lines per step. */
+  :root { --ink: #1F2630; --grey: #6B7480; --line: #E6E8EC; --code: #F5F6F8; --accent: #F7CE46; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Cairo, 'Segoe UI', Tahoma, sans-serif; color: var(--ink); font-size: 18px; line-height: 1.9; background: #fff; }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 24px 60px; }
+  header img { height: 44px; }
+  h1 { font-size: 30px; line-height: 1.4; margin: 14px 0 4px; font-weight: 800; }
+  .lead { color: var(--grey); margin: 0 0 6px; }
+  .links a { color: var(--ink); font-weight: 600; margin-left: 20px; }
+  .lab { color: var(--grey); font-size: 16px; margin: 22px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
+  .lab p { margin: 2px 0; }
+  h2 { font-size: 21px; font-weight: 800; margin: 56px 0 0; padding-bottom: 6px; border-bottom: 3px solid var(--accent); display: inline-block; }
+  .step { margin: 34px 0 0; }
+  h3 { font-size: 20px; font-weight: 800; margin: 0; }
+  h3 .n { color: var(--grey); font-weight: 600; display: inline-block; unicode-bidi: isolate; margin-inline-end: 10px; }
+  .where { color: var(--grey); font-size: 15px; margin: 0 0 6px; }
+  .step p { margin: 4px 0 8px; }
+  code { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 15px; direction: ltr; unicode-bidi: isolate; }
+  .path { display: block; direction: ltr; text-align: left; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 14.5px; color: var(--grey); margin: 4px 0 8px; }
+  .cmd { position: relative; margin: 8px 0; }
+  pre { font-family: 'JetBrains Mono', Consolas, monospace; direction: ltr; text-align: left; background: var(--code); color: var(--ink);
+        border-radius: 6px; padding: 12px 64px 12px 16px; font-size: 15px; line-height: 1.6; margin: 0; white-space: pre-wrap; word-break: break-word; }
+  .copy { position: absolute; top: 8px; right: 8px; font-family: Cairo, sans-serif; font-size: 13px; border: 1px solid var(--line); border-radius: 4px;
+          padding: 0 10px; background: #fff; color: var(--grey); cursor: pointer; }
+  ul { margin: 4px 0 8px; padding-right: 20px; }
+  li { margin: 3px 0; }
+  figure { margin: 12px 0 0; }
+  figure img { display: block; max-width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+  figure.small img { max-width: 480px; }
+  .quiet { color: var(--grey); }
+  .end { margin: 56px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
+  .end ul { color: var(--ink); }
+  footer { margin-top: 36px; color: var(--grey); font-size: 15px; }
+  a { color: var(--ink); }
+  @media (max-width: 700px) {
+    body { font-size: 17px; } main { padding: 22px 16px 40px; } h1 { font-size: 25px; } figure.small img { max-width: 100%; }
+    code { overflow-wrap: anywhere; }
+  }
+  @page { size: A4; margin: 16mm 0; }
+  @media print {
+    main { max-width: none; padding: 0 18mm; } body { font-size: 15px; line-height: 1.8; }
+    pre { font-size: 13px; padding: 10px 14px; } .copy, .links, footer { display: none; }
+    figure img { max-height: 240px; } figure.small img { max-width: 360px; }
+    h2, h3, .where { break-after: avoid; } figure, .cmd, li { break-inside: avoid; }
+    p:has(+ .cmd) { break-after: avoid; } h2 { margin-top: 36px; }
+    .step { break-inside: avoid; } h2 + .step { break-before: avoid; }
+    .end { break-inside: avoid; }   /* the production notes stay together */   /* a step stays on one page with its picture (owner: longer is fine) */
+  }
+  .nw { white-space: nowrap; }
+  @media print { .step { break-inside: auto !important; } .keep { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <img src="logo.png" alt="DBA بالعربي">
+  <h1>SQL Server Always On Patching، باتش خطوة بخطوة</h1>
+  <p class="lead">بنعمل patch لـ SQL Server 2022 على AG فيه two nodes، node ورا node، بدقيقتين downtime بس. وبالآخر بنعمل rollback للـ patch.</p>
+  <p class="links"><a href="https://youtu.be/aHoeVpPSVZ4">▶ الفيديو</a><a href="S01E10_guide.pdf" download>⬇ PDF</a></p>
+</header>
+
+<div class="lab">
+  <p>الـ lab: الـ CoreDB على الـ AG PRDAG، الـ primary هو SQLPRD01 والـ secondary هو SQLPRD02.</p>
+  <p>البداية <bdi>RTM 16.0.1000.6</bdi>، والـ update هو KB5133578، يعني <bdi>CU28 + GDR</bdi>، وبيوصّل الـ version لـ <bdi>16.0.4335.5</bdi>.</p>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">1</span>الـ version قبل الـ patch</h3>
+  <p class="where">SQLPRD01 و SQLPRD02 · SSMS · New Query</p>
+  <div class="cmd"><pre>SELECT @@VERSION;</pre></div>
+<div class="keep">  <p>الاثنين <bdi>RTM</bdi>: ما نزل عليهم ولا update من 2022. الـ Object Explorer كمان بيكتب الـ version جنب اسم الـ server.</p>
+  <figure><img src="img/ver_rtm.png" alt="Microsoft SQL Server 2022 (RTM) - 16.0.1000.6"></figure></div></div>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">2</span>ننزّل الـ update</h3>
+  <p class="where">SQLPRD02 · Edge</p>
+  <p>افتح صفحة <a href="https://support.microsoft.com/en-us/servicing/sql/sql-server-2022/kb5023451-build-versions">SQL Server 2022 build versions</a>، وبجدول الـ GDR خذ أحدث سطر.</p>
+  <span class="path">GDR builds > CU28 + GDR > KB5133578</span>
+  <figure><img src="img/gdr.png" alt="CU28 + GDR, 16.0.4335.5, KB5133578"></figure></div>
+<div class="keep">  <span class="path">How to obtain and install the update > Download</span>
+  <figure><img src="img/dl.png" alt="SQLServer2022-KB5133578-x64.exe, 468.5 MB"></figure></div>
+  <p>حط الملف بـ <bdi>C:\patch</bdi> على الـ two nodes، وخليه محفوظ.</p>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">3</span>قبل أول patch: backup و Failover Mode</h3>
+  <p class="where">SQLPRD01 · SSMS · Object Explorer</p>
+  <p>خذ full backup لـ CoreDB و master و msdb.</p>
+  <span class="path">Availability Groups > PRDAG > right-click > Properties</span>
+  <p>الـ <bdi>Failover Mode</bdi> يصير <bdi>Manual</bdi> على الـ two replicas، والـ <bdi>Availability Mode</bdi> يضل <bdi>Synchronous commit</bdi>. هيك الـ cluster ما بيعمل failover لحاله لـ node لسه الـ setup شغّال عليها.</p>
+  <figure class="small"><img src="img/manual.png" alt="Failover Mode Manual on SQLPRD01 and SQLPRD02"></figure></div>
+  <p>بالفيديو عملناه بعد أول switchover. الصح هون، قبل أي patch.</p>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">4</span>Patch على SQLPRD02، الـ secondary</h3>
+  <p class="where">SQLPRD02 · File Explorer · C:\patch</p>
+  <span class="path">SQLServer2022-KB5133578-x64.exe > right-click > Run as administrator</span>
+  <p><bdi>License Terms</bdi>: وافق و Next. <bdi>Select Features</bdi>: خليها كلها معلّمة.</p>
+  <figure class="small"><img src="img/features.png" alt="Select Features: MSSQLSERVER, Database Engine Services"></figure></div>
+  <p><bdi>Check Files In Use</bdi>: Next، بعدين Update. الـ setup بيطفّي الـ SQL Server service وبيرجّعها لحاله، والـ application ضل شغّال على SQLPRD01.</p>
+  <p>بالآخر كل الـ features <bdi>Succeeded</bdi>. وإذا طلب restart، اعمله بالخطوة الجاية.</p>
+  <figure><img src="img/complete.png" alt="Complete, 4 features Succeeded, Computer restart required"></figure>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">5</span>Restart، وبعدين نشيّك</h3>
+  <p class="where">SQLPRD02 · SSMS</p>
+  <p>اعمل restart لـ SQLPRD02، واستنى لحد ما الـ CoreDB ترجع <bdi>Synchronized</bdi>.</p>
+  <span class="path">PRDAG > right-click > Show Dashboard</span>
+  <div class="cmd"><pre>SELECT @@VERSION;</pre></div>
+  <figure><img src="img/ver_cu28.png" alt="Microsoft SQL Server 2022 (RTM-CU28-GDR) (KB5133578) - 16.0.4335.5"></figure></div>
+  <p>بالفيديو أجّلنا الـ restart. بالـ production اعمله هسا، قبل الـ failover: لو أجّلته لبعد ما يصير primary، بدك failover زيادة.</p>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">6</span>Switchover لـ SQLPRD02</h3>
+  <p class="where">SSMS · Object Explorer</p>
+  <span class="path">PRDAG > right-click > Failover</span>
+  <p>اختار SQLPRD02، ولازم يكون مكتوب <bdi>No data loss</bdi>. بعدين Next، Connect، Next، Finish. هون الـ downtime: الـ connections بتنقطع لحظة وبترجع على SQLPRD02، اللي صار الـ primary.</p>
+  <figure class="small"><img src="img/failover.png" alt="Fail Over wizard: SQLPRD02, No data loss"></figure></div>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">7</span>Patch على SQLPRD01</h3>
+  <p class="where">SQLPRD01 · File Explorer · C:\patch</p>
+  <p>نفس الملف ونفس خطوات الـ setup.</p>
+  <p>بالـ <bdi>Check Files In Use</bdi>: الـ mmc.exe هو الـ SQL Server Configuration Manager، والـ WmiPrvSE.exe هو الـ WMI تبعه، والـ SSMS.exe هو الـ SSMS. سكّرهم بالطريقة العادية و Refresh check، وغالباً ما رح يطلب restart.</p>
+  <figure><img src="img/files.png" alt="mmc.exe, WmiPrvSE.exe, SSMS.exe"></figure></div>
+  <p>بعدها restart لـ SQLPRD01 إذا طلب، استنى <bdi>Synchronized</bdi>، و SELECT @@VERSION بيطلع CU28 كمان.</p>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">8</span>Switch back، والـ Failover Mode يرجع Automatic</h3>
+  <p class="where">SSMS · Object Explorer</p>
+  <span class="path">PRDAG > right-click > Failover</span>
+  <p>اختار SQLPRD01 و Finish. رجع SQLPRD01 الـ primary.</p>
+  <span class="path">PRDAG > right-click > Properties</span>
+  <p>الـ <bdi>Failover Mode</bdi> يرجع <bdi>Automatic</bdi> على الاثنين.</p>
+  <figure class="small"><img src="img/automatic.png" alt="Failover Mode Automatic on both"></figure></div>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">9</span>الـ rollback: Uninstall للـ update</h3>
+  <p class="where">SQLPRD02 · Control Panel</p>
+  <p>نفس القواعد: الـ Failover Mode يصير Manual أول إشي، وبنبلش بالـ secondary.</p>
+  <span class="path">Control Panel > Programs and Features > View installed updates</span>
+  <p>اختار <bdi>Hotfix 4335 for SQL Server 2022 (KB5133578)</bdi> و Uninstall. الـ Browser والـ VSS Writer بيروحوا معه.</p>
+  <figure><img src="img/updates.png" alt="Hotfix 4335 for SQL Server 2022 (KB5133578) (64-bit)"></figure></div>
+  <p>بعدين Next، <bdi>Check Files In Use</bdi>، Next، Remove.</p>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">10</span>الـ setup بيطلب الـ disk؟</h3>
+  <p class="where">SQLPRD02</p>
+  <p>الـ rollback بيرجّع الـ packages القديمة تبعت الـ RTM. إذا الـ Windows ما لاقاها، بيطلب الـ disk.</p>
+  <p>اعمل mount للـ ISO تبع الـ SQL Server 2022، نفس اللي نصّبت منه:</p>
+  <span class="path">SQLServer2022-x64-ENU.iso > right-click > Mount</span>
+  <span class="path">Browse... > E:\x64\Setup > sql_engine_core_inst.msi > Open > OK</span>
+  <figure class="small"><img src="img/disk.png" alt="Use source: E:\x64\Setup\sql_engine_core_inst.msi"></figure></div>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">11</span>رجعنا للـ RTM</h3>
+  <p class="where">SQLPRD02 · SSMS</p>
+  <div class="cmd"><pre>SELECT @@VERSION;</pre></div>
+  <p>رجع <bdi>RTM 16.0.1000.6</bdi>، زي الخطوة 1.</p>
+  <p>بعدين نفس الإشي على SQLPRD01: failover لـ SQLPRD02، Uninstall على SQLPRD01، failover لـ SQLPRD01، والـ Failover Mode يرجع Automatic.</p>
+</div></div>
+
+<div class="end">
+  <p><b>بالـ production</b></p>
+  <ul>
+    <li>خلّص الـ two nodes بنفس الليلة. build مختلف على كل node مقبول بس وقت الـ patching، وطول ما الـ secondary طافي، الـ log على الـ primary ما بيتفضّى.</li>
+    <li>الـ GDR بينزل بالـ Patch Tuesday، تاني ثلاثاء بالشهر. والـ KB5133578 بينزل على الـ RTM مباشرة، ملف واحد.</li>
+    <li>خلي الـ ISO تبع الـ SQL Server محفوظ: الـ rollback ممكن يطلبه.</li>
+    <li>الـ SSMS مش جزء من الـ SQL Server update، إله update لحاله.</li>
+  </ul>
+</div>
+
+<footer>عندك سؤال؟ اكتبه بالتعليقات تحت <a href="https://youtu.be/aHoeVpPSVZ4">الفيديو</a>. DBA بالعربي</footer>
+</main>
+
+<script>
+  document.querySelectorAll('.cmd').forEach(function (box) {
+    var b = document.createElement('button'); b.className = 'copy'; b.textContent = 'نسخ';
+    b.onclick = function () {
+      navigator.clipboard.writeText(box.querySelector('pre').innerText).then(function () {
+        b.textContent = 'تم'; setTimeout(function () { b.textContent = 'نسخ'; }, 1400);
+      });
+    };
+    box.appendChild(b);
+  });
+</script>
+</body>
+</html>

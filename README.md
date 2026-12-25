@@ -17,3 +17,4 @@ Site: https://dbabilarabi.github.io/
 | S01E07 SQL Server Dynamic Data Masking | https://dbabilarabi.github.io/s01e07/ |
 | S01E08 SQL Server Point-in-Time Restore | https://dbabilarabi.github.io/s01e08/ |
 | S01E09 SQL Server Blocking | https://dbabilarabi.github.io/s01e09/ |
+| S01E10 SQL Server Always On Patching | https://dbabilarabi.github.io/s01e10/ |
