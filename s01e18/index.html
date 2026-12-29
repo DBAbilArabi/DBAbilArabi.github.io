@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL Server Assessment باستخدام sp_Blitz | DBA بالعربي</title>
+<meta name="description" content="الدليل المكتوب لفيديو sp_Blitz: تنصيب الـ First Responder Kit، وفحص الـ SQL Server بخمس أدوات مجانية: sp_Blitz و sp_BlitzIndex و sp_BlitzWho و sp_BlitzCache و sp_BlitzLock.">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  /* Calm style (owner 2026-11-30: the old guides were too colorful, too detailed, too busy; longer is fine).
+     Two colors (ink + grey), yellow only as the thin line under a part title. No chips inside sentences,
+     no dark boxes, no callout boxes. The why is in the video: one or two short lines per step. */
+  :root { --ink: #1F2630; --grey: #6B7480; --line: #E6E8EC; --code: #F5F6F8; --accent: #F7CE46; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Cairo, 'Segoe UI', Tahoma, sans-serif; color: var(--ink); font-size: 18px; line-height: 1.9; background: #fff; }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 24px 60px; }
+  header img { height: 44px; }
+  h1 { font-size: 30px; line-height: 1.4; margin: 14px 0 4px; font-weight: 800; }
+  .lead { color: var(--grey); margin: 0 0 6px; }
+  .links a { color: var(--ink); font-weight: 600; margin-left: 20px; }
+  .lab { color: var(--grey); font-size: 16px; margin: 22px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
+  .lab p { margin: 2px 0; }
+  h2 { font-size: 21px; font-weight: 800; margin: 56px 0 0; padding-bottom: 6px; border-bottom: 3px solid var(--accent); display: inline-block; }
+  .step { margin: 34px 0 0; }
+  h3 { font-size: 20px; font-weight: 800; margin: 0; }
+  h3 .n { color: var(--grey); font-weight: 600; display: inline-block; unicode-bidi: isolate; margin-inline-end: 10px; }
+  .where { color: var(--grey); font-size: 15px; margin: 0 0 6px; }
+  .step p { margin: 4px 0 8px; }
+  code { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 15px; direction: ltr; unicode-bidi: isolate; }
+  .path { display: block; direction: ltr; text-align: left; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 14.5px; color: var(--grey); margin: 4px 0 8px; }
+  .cmd { position: relative; margin: 8px 0; }
+  pre { font-family: 'JetBrains Mono', Consolas, monospace; direction: ltr; text-align: left; background: var(--code); color: var(--ink);
+        border-radius: 6px; padding: 12px 64px 12px 16px; font-size: 15px; line-height: 1.6; margin: 0; white-space: pre-wrap; word-break: break-word; }
+  .copy { position: absolute; top: 8px; right: 8px; font-family: Cairo, sans-serif; font-size: 13px; border: 1px solid var(--line); border-radius: 4px;
+          padding: 0 10px; background: #fff; color: var(--grey); cursor: pointer; }
+  ul { margin: 4px 0 8px; padding-right: 20px; }
+  li { margin: 3px 0; }
+  figure { margin: 12px 0 0; }
+  figure img { display: block; max-width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+  figure.small img { max-width: 480px; }
+  .quiet { color: var(--grey); }
+  .end { margin: 56px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
+  .end ul { color: var(--ink); }
+  footer { margin-top: 36px; color: var(--grey); font-size: 15px; }
+  a { color: var(--ink); }
+  @media (max-width: 700px) {
+    body { font-size: 17px; } main { padding: 22px 16px 40px; } h1 { font-size: 25px; } figure.small img { max-width: 100%; }
+    code { overflow-wrap: anywhere; }
+  }
+  @page { size: A4; margin: 16mm 0; }
+  @media print {
+    main { max-width: none; padding: 0 18mm; } body { font-size: 15px; line-height: 1.8; }
+    pre { font-size: 13px; padding: 10px 14px; } .copy, .links, footer { display: none; }
+    figure img { max-height: 240px; } figure.small img { max-width: 360px; }
+    h2, h3, .where { break-after: avoid; } figure, .cmd, li { break-inside: avoid; }
+    p:has(+ .cmd) { break-after: avoid; } h2 { margin-top: 36px; }
+    .step { break-inside: avoid; } h2 + .step { break-before: avoid; }
+    .end { break-inside: avoid; }   /* the production notes stay together */   /* a step stays on one page with its picture (owner: longer is fine) */
+  }
+  .nw { white-space: nowrap; }
+  .tools { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
+  .tools p { margin: 2px 0; }
+  .tools .t { display: inline-block; min-width: 128px; margin-left: 14px; text-align: right; font-weight: 700; }
+  figure { margin-bottom: 12px; }
+  figure.tall img { max-width: min(350px, 100%); }
+  @media print { .step { break-inside: auto !important; } .keep { break-inside: avoid; } .tools { break-inside: avoid; } figure.tall img { max-height: 172px; } }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <img src="logo.png" alt="DBA بالعربي">
+  <h1>SQL Server Assessment باستخدام sp_Blitz</h1>
+  <p class="lead">خمس أدوات مجانية بتفحص الـ SQL Server عندك، وبتقول لك شو المشاكل ومن وين تبلّش.</p>
+  <p class="links"><a href="https://www.youtube.com/@DBAbilArabi">▶ الفيديو</a><a href="S01E18_guide.pdf" download>⬇ PDF</a></p>
+</header>
+
+<div class="lab">
+  <p>الـ lab: الـ server اسمه SQLPRD01، والـ database اسمها CoreDB، على SQL Server 2022.</p>
+  <p>الأدوات من الـ <bdi>First Responder Kit 8.35</bdi>، عملها Brent Ozar. بتقرأ بس، وما بتغيّر إشي عندك.</p>
+</div>
+
+<div class="tools">
+  <p><bdi class="t">sp_Blitz</bdi>السيرفر كله سليم؟</p>
+  <p><bdi class="t">sp_BlitzIndex</bdi>الجداول والـ indexes تمام؟</p>
+  <p><bdi class="t">sp_BlitzWho</bdi>مين شغّال هسا، ومين مستني مين؟</p>
+  <p><bdi class="t">sp_BlitzCache</bdi>شو أثقل الـ queries على السيرفر؟</p>
+  <p><bdi class="t">sp_BlitzLock</bdi>صار deadlock؟ ومين الضحية؟</p>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">1</span>ننزّل الـ First Responder Kit</h3>
+  <p class="where">Edge</p>
+  <p>افتح صفحة <a href="https://github.com/BrentOzarULTD/SQL-Server-First-Responder-Kit/releases">الـ releases على GitHub</a>، وخذ آخر واحد.</p>
+  <span class="path">Latest > Download the latest FirstResponderKit.zip</span>
+  <figure><img src="img/release.png" alt="Latest release, Download the latest FirstResponderKit.zip"></figure></div>
+<div class="keep">  <span class="path">Download the kit directly</span>
+  <figure class="small"><img src="img/direct.png" alt="Download the kit directly"></figure></div>
+  <p>هيك بينزل بدون ما تحط الـ email تبعك. بعدين اعمل Extract للملف.</p>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">2</span>التنصيب بملف واحد</h3>
+  <p class="where">SQLPRD01 · File Explorer و SSMS</p>
+  <p>افتح <bdi>Install-All-Scripts.sql</bdi> بالـ SSMS. اختار <bdi>master</bdi> من فوق، بـ user عنده sysadmin، واضغط Execute.</p>
+  <figure><img src="img/folder.png" alt="Install-All-Scripts.sql in the kit folder"></figure></div>
+<div class="keep">  <p>هون بتلاقي الأدوات:</p>
+  <span class="path">Databases > System Databases > master > Programmability > Stored Procedures</span>
+  <figure class="tall"><img src="img/procs.png" alt="sp_Blitz procedures in master"></figure></div>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">3</span>sp_Blitz: السيرفر كله</h3>
+  <p class="where">SSMS · New Query</p>
+  <div class="cmd"><pre>EXEC dbo.sp_Blitz;</pre></div>
+<div class="keep">  <p>كل سطر مشكلة. ابدأ من فوق: الـ <bdi>Priority</bdi> رقم 1 هو الأخطر، ومن 200 وفوق معلومات وتحسينات.</p>
+  <figure><img src="img/blitz.png" alt="sp_Blitz: Backups Not Performed Recently, Evaluation Edition, Last good DBCC CHECKDB"></figure></div></div>
+  <p>عمود <bdi>Details</bdi> فيه التفاصيل، وعمود <bdi>URL</bdi> فيه رابط بيشرح المشكلة والحل. بالـ lab طلع 42 سطر.</p>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">4</span>sp_BlitzIndex: الجداول والـ indexes</h3>
+  <p class="where">SSMS · New Query</p>
+  <div class="cmd"><pre>EXEC dbo.sp_BlitzIndex @DatabaseName = 'CoreDB';</pre></div>
+<div class="keep">  <p><bdi>@DatabaseName</bdi> هي الـ database اللي بدك تفحصها.</p>
+  <figure><img src="img/index.png" alt="sp_BlitzIndex: High Value Missing Index, Small Active heap"></figure></div></div>
+  <p><bdi>High Value Missing Index</bdi>: في query اشتغلت 500 مرة وبتدوّر على CustomerId، وما في index عليه.</p>
+  <p><bdi>Small Active heap</bdi>: table بدون clustered index، وغالباً ناقصه primary key.</p>
+</div>
+
+<div class="step">
+  <h3><span class="n">5</span>sp_BlitzWho: مين حاجز مين؟</h3>
+  <p class="where">SSMS · ثلاث windows، على lab بس</p>
+  <p>جدول صغير للتجربة:</p>
+  <div class="cmd"><pre>USE CoreDB;
+CREATE TABLE dbo.Stock (ProductId INT PRIMARY KEY, Qty INT);
+INSERT INTO dbo.Stock VALUES (1, 100), (2, 100);</pre></div>
+  <p><bdi>Window 1</bdi>: transaction مفتوحة، بدون COMMIT.</p>
+  <div class="cmd"><pre>USE CoreDB;
+BEGIN TRAN;
+UPDATE dbo.Stock SET Qty = Qty - 1 WHERE ProductId = 2;
+UPDATE dbo.Stock SET Qty = Qty - 1 WHERE ProductId = 1;</pre></div>
+  <p><bdi>Window 2</bdi>: نفس السطر. بتضل <bdi>Executing</bdi>، لأنها مستنية.</p>
+  <div class="cmd"><pre>USE CoreDB;
+UPDATE dbo.Stock SET Qty = Qty - 1 WHERE ProductId = 2;</pre></div>
+<div class="keep">  <p><bdi>Window 3</bdi>: مين حاجز مين؟</p>
+  <div class="cmd"><pre>EXEC dbo.sp_BlitzWho;</pre></div>
+  <figure><img src="img/who.png" alt="sp_BlitzWho: session 92 is blocked by session 83"></figure></div>
+  <p>الـ session 92 مستنية، والـ <bdi>blocking_session_id</bdi> عندها 83. يعني الـ 83 هي اللي ماسكة، وهي Window 1.</p>
+  <p>الحل: ارجع لـ Window 1، وسكّر الـ transaction.</p>
+  <div class="cmd"><pre>ROLLBACK;</pre></div>
+  <p>شغّل sp_BlitzWho كمان مرة: راح الـ blocking.</p>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">6</span>sp_BlitzCache: أثقل الـ queries</h3>
+  <p class="where">SSMS · New Query</p>
+  <div class="cmd"><pre>EXEC dbo.sp_BlitzCache;</pre></div>
+<div class="keep">  <p>الـ table اللي فوق: الـ queries، وعمود <bdi>Warnings</bdi> بيقول شو مشكلة كل وحدة. الـ table اللي تحت: شرح كل تحذير، مع رابط.</p>
+  <figure><img src="img/cache.png" alt="sp_BlitzCache: Long Running With Low CPU"></figure></div></div>
+  <p><bdi>Long Running With Low CPU</bdi>: الـ query أخذت وقت طويل والـ CPU مرتاح، يعني كانت مستنية. عنا السبب هو الـ blocking من الخطوة 5.</p>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">7</span>sp_BlitzLock: الـ deadlocks اللي صارت</h3>
+  <p class="where">SSMS · New Query</p>
+  <div class="cmd"><pre>EXEC dbo.sp_BlitzLock;</pre></div>
+  <p>بيعرض الـ deadlocks من آخر 7 أيام. طلع فاضي، زي الـ lab؟ يعني ما صار deadlock.</p>
+  <p>إذا طلع عندك إشي، دوّر على كلمة <bdi>VICTIM</bdi> بعمود <bdi>deadlock_group</bdi>: هاي الـ query اللي الـ SQL Server لغاها. وعمود <bdi>object_names</bdi> بيقول لك على أي table.</p>
+</div></div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">8</span>خلصت؟ Uninstall</h3>
+  <p class="where">SQLPRD01 · File Explorer و SSMS</p>
+  <p>من نفس الـ folder، افتح <bdi>Uninstall.sql</bdi>، اختار <bdi>master</bdi>، واضغط Execute. بيعمل drop لكل الأدوات.</p>
+  <figure class="small"><img src="img/drop.png" alt="DROP PROCEDURE for every tool"></figure></div>
+</div>
+
+<div class="end">
+  <p><b>بالـ production</b></p>
+  <ul>
+    <li>أول مرة، شغّلهم بوقت هادي. على سيرفر كبير ممكن ياخدوا كم دقيقة.</li>
+    <li>طلع لك <bdi>Backups Not Performed Recently</bdi>؟ حلّها قبل أي إشي تاني. والـ VM snapshot مش بديل عن الـ SQL Server backup.</li>
+    <li>الـ missing index اقتراح، مش أمر. شوف الـ indexes الموجودة على الـ table قبل ما تعمل واحد جديد.</li>
+    <li>بعد كل restart بيفضى الـ sp_BlitzCache، والـ sp_BlitzIndex بيخسر أرقام الاستعمال. استنى كم يوم شغل عادي قبل ما تعتمد عليهم.</li>
+  </ul>
+</div>
+
+<footer>عندك سؤال؟ اكتبه بالتعليقات تحت <a href="https://www.youtube.com/@DBAbilArabi">الفيديو</a>. DBA بالعربي</footer>
+</main>
+
+<script>
+  document.querySelectorAll('.cmd').forEach(function (box) {
+    var b = document.createElement('button'); b.className = 'copy'; b.textContent = 'نسخ';
+    b.onclick = function () {
+      navigator.clipboard.writeText(box.querySelector('pre').innerText).then(function () {
+        b.textContent = 'تم'; setTimeout(function () { b.textContent = 'نسخ'; }, 1400);
+      });
+    };
+    box.appendChild(b);
+  });
+</script>
+</body>
+</html>
