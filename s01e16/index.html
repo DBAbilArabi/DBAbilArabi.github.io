@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL Server Transactional Replication | DBA بالعربي</title>
+<meta name="description" content="الدليل المكتوب لفيديو الـ SQL Server Replication: كيف تنقل الجداول من server لـ server، الـ publication والـ subscription، وكيف تتأكد إنها شغّالة، وشو تعمل إذا حدا عدّل على النسخة.">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  /* Calm style (owner 2026-11-30: the old guides were too colorful, too detailed, too busy; longer is fine).
+     Two colors (ink + grey), yellow only as the thin line under a part title. No chips inside sentences,
+     no dark boxes, no callout boxes. The why is in the video: one or two short lines per step. */
+  :root { --ink: #1F2630; --grey: #6B7480; --line: #E6E8EC; --code: #F5F6F8; --accent: #F7CE46; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Cairo, 'Segoe UI', Tahoma, sans-serif; color: var(--ink); font-size: 18px; line-height: 1.9; background: #fff; }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 24px 60px; }
+  header img { height: 44px; }
+  h1 { font-size: 30px; line-height: 1.4; margin: 14px 0 4px; font-weight: 800; }
+  .lead { color: var(--grey); margin: 0 0 6px; }
+  .links a { color: var(--ink); font-weight: 600; margin-left: 20px; }
+  .lab { color: var(--grey); font-size: 16px; margin: 22px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
+  .lab p { margin: 2px 0; }
+  h2 { font-size: 21px; font-weight: 800; margin: 56px 0 0; padding-bottom: 6px; border-bottom: 3px solid var(--accent); display: inline-block; }
+  .step { margin: 34px 0 0; }
+  h3 { font-size: 20px; font-weight: 800; margin: 0; }
+  h3 .n { color: var(--grey); font-weight: 600; display: inline-block; unicode-bidi: isolate; margin-inline-end: 10px; }
+  .where { color: var(--grey); font-size: 15px; margin: 0 0 6px; }
+  .step p { margin: 4px 0 8px; }
+  code { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 15px; direction: ltr; unicode-bidi: isolate; }
+  .path { display: block; direction: ltr; text-align: left; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 14.5px; color: var(--grey); margin: 4px 0 8px; }
+  .cmd { position: relative; margin: 8px 0; }
+  pre { font-family: 'JetBrains Mono', Consolas, monospace; direction: ltr; text-align: left; background: var(--code); color: var(--ink);
+        border-radius: 6px; padding: 12px 64px 12px 16px; font-size: 15px; line-height: 1.6; margin: 0; white-space: pre-wrap; word-break: break-word; }
+  .copy { position: absolute; top: 8px; right: 8px; font-family: Cairo, sans-serif; font-size: 13px; border: 1px solid var(--line); border-radius: 4px;
+          padding: 0 10px; background: #fff; color: var(--grey); cursor: pointer; }
+  ul { margin: 4px 0 8px; padding-right: 20px; }
+  li { margin: 3px 0; }
+  figure { margin: 12px 0 0; }
+  figure img { display: block; max-width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+  figure.small img { max-width: 480px; }
+  .quiet { color: var(--grey); }
+  .end { margin: 56px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
+  .end ul { color: var(--ink); }
+  footer { margin-top: 36px; color: var(--grey); font-size: 15px; }
+  a { color: var(--ink); }
+  @media (max-width: 700px) {
+    body { font-size: 17px; } main { padding: 22px 16px 40px; } h1 { font-size: 25px; } figure.small img { max-width: 100%; }
+    code { overflow-wrap: anywhere; }
+  }
+  @page { size: A4; margin: 16mm 0; }
+  @media print {
+    main { max-width: none; padding: 0 18mm; } body { font-size: 15px; line-height: 1.8; }
+    pre { font-size: 13px; padding: 10px 14px; } .copy, .links, footer { display: none; }
+    figure img { max-height: 240px; } figure.small img { max-width: 360px; }
+    h2, h3, .where { break-after: avoid; } figure, .cmd, li { break-inside: avoid; }
+    p:has(+ .cmd) { break-after: avoid; } h2 { margin-top: 36px; }
+    .step { break-inside: avoid; } h2 + .step { break-before: avoid; }
+    .end { break-inside: avoid; }   /* the production notes stay together */   /* a step stays on one page with its picture (owner: longer is fine) */
+  }
+  .nw { white-space: nowrap; }
+  .tools { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
+  .links a { display: inline-block; }
+  .tools p { margin: 2px 0; display: flex; }
+  .tools.in { margin: 6px 0 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .tools .t { flex: none; min-width: 128px; margin-left: 14px; text-align: right; font-weight: 700; }
+  figure { margin-bottom: 12px; }
+  figure.tall img { max-width: min(350px, 100%); }
+  @media print { .step { break-inside: auto !important; } .keep { break-inside: avoid; } .tools { break-inside: avoid; } figure img { max-height: 150px; width: auto; } figure.tall img { max-height: 205px; } .end { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <img src="logo.png" alt="DBA بالعربي">
+  <h1>SQL Server Transactional Replication</h1>
+  <p class="lead">كل تغيير على الجداول بيوصل لـ server تاني خلال ثواني.</p>
+  <p class="links"><a href="https://www.youtube.com/@DBAbilArabi">▶ الفيديو</a><a href="S01E16_guide.pdf" download>⬇ PDF</a></p>
+</header>
+
+<div class="tools">
+  <p><bdi class="t">Publisher</bdi><span>SQLPRD01 · ECommerceDB</span></p>
+  <p><bdi class="t">Distributor</bdi><span>SQLPRD01</span></p>
+  <p><bdi class="t">Subscriber</bdi><span>SQLPRD02 · ECommerceReportingDB</span></p>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">1</span>الـ Replication feature</h3>
+  <p class="where">SQLPRD01</p>
+  <p>من الـ setup اختار <bdi>Add features to an existing instance</bdi>، وعلّم على <bdi>SQL Server Replication</bdi>.</p>
+  <p>بعدها نزّل آخر Cumulative Update، واعمل restart للـ SQL Server Agent.</p>
+</div></div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">2</span>الـ Snapshot folder</h3>
+  <p class="where">FSPRD01</p>
+  <span class="path">\\FSPRD01\SQLBackup\ReplData</span>
+  <p>أعطي الـ account تبع الـ SQL Server Agent صلاحية <bdi>Modify</bdi> على الـ folder، و <bdi>Change</bdi> على الـ share.</p>
+  <figure class="tall"><img src="img/perm.png" alt="ReplData Properties, Security: gmsa_sql$"></figure></div>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">3</span>الـ database تبعت التقارير</h3>
+  <p class="where">SQLPRD02</p>
+  <div class="cmd"><pre>CREATE DATABASE ECommerceReportingDB;</pre></div>
+<div class="keep">  <p>أعطي نفس الـ account صلاحية <bdi>db_owner</bdi> عليها:</p>
+  <span class="path">Security > Logins > CORP\gmsa_sql$ > Properties > User Mapping</span>
+  <figure class="tall"><img src="img/usermap.png" alt="User Mapping: ECommerceReportingDB, db_owner"></figure></div></div>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">4</span>الـ Publication</h3>
+  <p class="where">SQLPRD01</p>
+  <span class="path">Replication > Local Publications > right-click > New Publication...</span>
+  <div class="tools in">
+    <p><bdi class="t">Distributor</bdi><span>أول خيار</span></p>
+    <p><bdi class="t">Snapshot Folder</bdi><span>الـ path من الخطوة 2</span></p>
+    <p><bdi class="t">Database</bdi><span>ECommerceDB</span></p>
+    <p><bdi class="t">Type</bdi><span>Transactional</span></p>
+    <p><bdi class="t">Articles</bdi><span>الجداول، بدون الـ columns الحساسة</span></p>
+    <p><bdi class="t">Filter Rows</bdi><span>فاضية</span></p>
+    <p><bdi class="t">Snapshot Agent</bdi><span>أول خيار</span></p>
+    <p><bdi class="t">Agent Security</bdi><span>زي الصورة الثانية</span></p>
+    <p><bdi class="t">Name</bdi><span>ECommerce_Report_pub</span></p>
+  </div>
+</div><div class="keep">  <figure class="small"><img src="img/articles.png" alt="Articles: NationalID, PasswordHash and InternalComments are not ticked"></figure></div>
+  <figure class="tall"><img src="img/agent.png" alt="Run under the SQL Server Agent service account, By impersonating the process account"></figure>
+  <p>كل table لازم يكون عليه primary key.</p>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">5</span>الـ Subscription</h3>
+  <p class="where">SQLPRD01</p>
+  <span class="path">Replication > Local Subscriptions > right-click > New Subscriptions...</span>
+  <div class="tools in">
+    <p><bdi class="t">Agent Location</bdi><span>Push، أول خيار</span></p>
+    <p><bdi class="t">Subscriber</bdi><span>SQLPRD02 · ECommerceReportingDB</span></p>
+    <p><bdi class="t">Agent Security</bdi><span>زي الخطوة 4</span></p>
+    <p><bdi class="t">Schedule</bdi><span>Run continuously</span></p>
+    <p><bdi class="t">Initialize</bdi><span>Immediately</span></p>
+  </div>
+</div><div class="keep">  <p>طلع لك هاد الـ error؟ اعمل restart للـ SQL Server Agent، وكمّل:</p>
+  <figure><img src="img/error.png" alt="SQL Server could not start the Snapshot Agent, the job has been suspended"></figure></div>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">6</span>أول نسخة وصلت؟</h3>
+  <p class="where">SQLPRD01</p>
+  <span class="path">Local Publications > ECommerce_Report_pub > right-click > View Snapshot Agent Status</span>
+  <figure><img src="img/snapshot.png" alt="100%, a snapshot of 2 articles was generated"></figure></div>
+  <p>إذا مش 100%، اضغط <bdi>Start</bdi>.</p>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">7</span>نجرّب</h3>
+  <p class="where">SQLPRD01، وبعدين SQLPRD02</p>
+  <p>غيّر اسم على SQLPRD01، وشوفه على SQLPRD02:</p>
+  <div class="cmd"><pre>SELECT * FROM ECommerceReportingDB.dbo.Customers;</pre></div>
+  <figure><img src="img/abd.png" alt="SQLPRD02: customer 1 is Abd"></figure></div>
+<div class="keep">  <p>قديش بياخد وقت؟ اضغط <bdi>Insert Tracer</bdi>:</p>
+  <span class="path">ECommerce_Report_pub > right-click > Launch Replication Monitor > Tracer Tokens</span>
+  <figure><img src="img/tracer.png" alt="Tracer token: 1 second + 4 seconds = 5 seconds"></figure></div>
+</div>
+
+<div class="step"><div class="keep">
+  <h3><span class="n">8</span>حدا عدّل على النسخة؟</h3>
+  <p class="where">SQLPRD01</p>
+  <p>التعديل ما بيرجع على SQLPRD01. ابعت نسخة جديدة:</p>
+  <span class="path">ECommerce_Report_pub > right-click > Reinitialize All Subscriptions</span>
+  <figure><img src="img/reinit.png" alt="Use a new snapshot, Generate the new snapshot now"></figure></div>
+</div>
+
+<div class="end">
+  <p><b>بالـ production</b></p>
+  <ul>
+    <li>أعطي فريق التقارير صلاحية قراءة بس.</li>
+    <li>اعمل account لكل agent، بأقل صلاحيات.</li>
+    <li>راقب الـ agents. إذا وقفوا، الـ transaction log بيكبر.</li>
+  </ul>
+</div>
+
+<footer>عندك سؤال؟ اكتبه بالتعليقات تحت <a href="https://www.youtube.com/@DBAbilArabi">الفيديو</a>. DBA بالعربي</footer>
+</main>
+
+<script>
+  document.querySelectorAll('.cmd').forEach(function (box) {
+    var b = document.createElement('button'); b.className = 'copy'; b.textContent = 'نسخ';
+    b.onclick = function () {
+      navigator.clipboard.writeText(box.querySelector('pre').innerText).then(function () {
+        b.textContent = 'تم'; setTimeout(function () { b.textContent = 'نسخ'; }, 1400);
+      });
+    };
+    box.appendChild(b);
+  });
+</script>
+</body>
+</html>
